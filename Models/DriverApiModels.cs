@@ -50,6 +50,11 @@ public class DriverRequestRespondInput
 
 public class PublishPostedRideRequest
 {
+    public List<PostRouteStopInput> RouteStops { get; init; } = [];
+    public double? OriginLatitude { get; init; }
+    public double? OriginLongitude { get; init; }
+    public double? DestinationLatitude { get; init; }
+    public double? DestinationLongitude { get; init; }
     [Required, StringLength(200)]
     public string OriginAddress { get; init; } = "";
 
@@ -94,12 +99,12 @@ public record PostedRideResult(
     bool AutoApproveRiders,
     bool RequiresLicenseVerification);
 
-public class DriverRoutePreviewRequest
+public class DriverRoutePreviewRequest : LocationRouteInput
 {
-    [Required, StringLength(40)]
-    public string OriginPlaceId { get; init; } = "";
-    [Required, StringLength(40)]
-    public string DestinationPlaceId { get; init; } = "";
+    [StringLength(40)]
+    public string? OriginPlaceId { get; init; }
+    [StringLength(40)]
+    public string? DestinationPlaceId { get; init; }
     [MaxLength(5)]
     public List<PostRouteStopInput> Stops { get; init; } = [];
     [Range(1, 6)]

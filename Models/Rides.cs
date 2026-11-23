@@ -61,6 +61,12 @@ public class PostedRide
     public Vehicle Vehicle { get; set; } = null!;
     public string OriginAddress { get; set; } = "";
     public string DestinationAddress { get; set; } = "";
+    public double? OriginLatitude { get; set; }
+    public double? OriginLongitude { get; set; }
+    public double? DestinationLatitude { get; set; }
+    public double? DestinationLongitude { get; set; }
+    public decimal? DistanceKm { get; set; }
+    public decimal? DurationMin { get; set; }
     public DateTime DepartureTime { get; set; }
     /// <summary>Ordered JSON array of "Pickups Along the Way" stop labels/addresses.</summary>
     public string IntermediateStopsJson { get; set; } = "[]";
@@ -75,6 +81,8 @@ public class PostedRide
 
 public class RideBooking
 {
+    public string? PickupAddress { get; set; }
+    public string? DestinationAddress { get; set; }
     public Guid Id { get; set; }
     public int RiderId { get; set; }
     public Member Rider { get; set; } = null!;

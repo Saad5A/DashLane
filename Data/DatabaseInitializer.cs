@@ -58,6 +58,14 @@ public static class DatabaseInitializer
             await using var transaction = await connection.BeginTransactionAsync();
             foreach (var (table, column, type) in new[]
             {
+                ("RideBookings", "PickupAddress", "TEXT"),
+                ("RideBookings", "DestinationAddress", "TEXT"),
+                ("PostedRides", "OriginLatitude", "REAL"),
+                ("PostedRides", "OriginLongitude", "REAL"),
+                ("PostedRides", "DestinationLatitude", "REAL"),
+                ("PostedRides", "DestinationLongitude", "REAL"),
+                ("PostedRides", "DistanceKm", "TEXT"),
+                ("PostedRides", "DurationMin", "TEXT"),
                 ("Vehicles", "Year", "INTEGER"),
                 ("DriverProfiles", "LicenseNumber", "TEXT"),
                 ("DriverProfiles", "LicenseExpiry", "TEXT"),

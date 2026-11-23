@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DashLane.Services;
 
-public class DriverService(DashLaneContext db, TimeProvider clock, IWebHostEnvironment environment)
+public class DriverService(DashLaneContext db, TimeProvider clock, IWebHostEnvironment environment, LocationRouteService locations)
 {
     private static readonly string[] LicenseExtensions = [".jpg", ".jpeg", ".png", ".webp", ".pdf"];
 
@@ -227,11 +227,22 @@ public class DriverService(DashLaneContext db, TimeProvider clock, IWebHostEnvir
         if (driver.Vehicle.Tier != request.Tier)
             return (null, "The selected tier must match your registered vehicle.");
 
+        ResolvedLocationRoute resolved;
+        try
+        {
+            var start = MatchPlace(request.OriginAddress); var end = MatchPlace(request.DestinationAddress);
+            resolved = await locations.ResolveAsync(new LocationRouteInput {
+                OriginAddress = request.OriginAddress, DestinationAddress = request.DestinationAddress,
+                OriginLatitude = request.OriginLatitude, OriginLongitude = request.OriginLongitude,
+                DestinationLatitude = request.DestinationLatitude, DestinationLongitude = request.DestinationLongitude
+            }, start?.Id, end?.Id, request.RouteStops, ct);
+        }
+        catch (ArgumentException error) { return (null, error.Message); }
         var payout = EstimatePayout(new EstimatePayoutRequest
         {
             Tier = request.Tier,
-            DistanceKm = request.DistanceKm,
-            DurationMin = request.DurationMin,
+            DistanceKm = resolved.Route.DistanceKm,
+            DurationMin = resolved.Route.DurationMin,
             AvailableSeats = request.AvailableSeats
         });
 
@@ -245,10 +256,15 @@ public class DriverService(DashLaneContext db, TimeProvider clock, IWebHostEnvir
             Id = Guid.NewGuid(),
             DriverProfileId = driver.Id,
             VehicleId = driver.Vehicle.Id,
+            OriginLatitude = resolved.Origin.Latitude, OriginLongitude = resolved.Origin.Longitude,
+            DestinationLatitude = resolved.Destination.Latitude, DestinationLongitude = resolved.Destination.Longitude,
+            DistanceKm = resolved.Route.DistanceKm, DurationMin = resolved.Route.DurationMin,
             OriginAddress = request.OriginAddress.Trim(),
             DestinationAddress = request.DestinationAddress.Trim(),
             DepartureTime = departure,
-            IntermediateStopsJson = JsonSerializer.Serialize(stops),
+            IntermediateStopsJson = request.RouteStops.Count > 0
+                ? JsonSerializer.Serialize(request.RouteStops.Select((s, i) => new PostedRideStopDraft(s.Address, s.PlaceId, s.ArrivalOffsetMin, i, s.Latitude, s.Longitude)))
+                : JsonSerializer.Serialize(stops),
             PickupInstructions = string.IsNullOrWhiteSpace(request.PickupInstructions)
                 ? null : request.PickupInstructions.Trim(),
             LuggageAllowance = string.IsNullOrWhiteSpace(request.LuggageAllowance)
@@ -270,6 +286,7 @@ public class DriverService(DashLaneContext db, TimeProvider clock, IWebHostEnvir
             driver.Longitude = origin.Longitude;
         }
 
+        driver.Latitude = resolved.Origin.Latitude; driver.Longitude = resolved.Origin.Longitude;
         db.PostedRides.Add(ride);
         await db.SaveChangesAsync(ct);
         return (new PostedRideResult(ride.Id, ride.Status, ride.OriginAddress, ride.DestinationAddress,
@@ -290,6 +307,9 @@ public class DriverService(DashLaneContext db, TimeProvider clock, IWebHostEnvir
 
         return await PublishRideAsync(memberId, new PublishPostedRideRequest
         {
+            RouteStops = draft.Stops.Select(s => new PostRouteStopInput { Address = s.Address, PlaceId = s.PlaceId, Latitude = s.Latitude, Longitude = s.Longitude, ArrivalOffsetMin = s.ArrivalOffsetMin }).ToList(),
+            OriginLatitude = draft.OriginLatitude, OriginLongitude = draft.OriginLongitude,
+            DestinationLatitude = draft.DestinationLatitude, DestinationLongitude = draft.DestinationLongitude,
             OriginAddress = draft.OriginAddress,
             DestinationAddress = draft.DestinationAddress,
             DepartureTime = draft.DepartureUtc,
@@ -363,7 +383,7 @@ public class DriverService(DashLaneContext db, TimeProvider clock, IWebHostEnvir
         var corridor = originPlace != null && destinationPlace != null
             ? RideRouteCatalog.Find(originPlace.Id, destinationPlace.Id) : null;
 
-        (decimal DistanceKm, decimal DurationMin) metrics = (corridor?.DistanceKm ?? 0, corridor?.DurationMin ?? 0);
+        (decimal DistanceKm, decimal DurationMin) metrics = (ride.DistanceKm ?? corridor?.DistanceKm ?? 0, ride.DurationMin ?? corridor?.DurationMin ?? 0);
         if (originPlace != null && destinationPlace != null)
         {
             try { metrics = DriverRoutePlanner.Measure(originPlace.Id, destinationPlace.Id,
@@ -537,6 +557,10 @@ public class DriverService(DashLaneContext db, TimeProvider clock, IWebHostEnvir
     {
         try
         {
+            using var document = JsonDocument.Parse(json);
+            if (document.RootElement.ValueKind == JsonValueKind.Array && document.RootElement.GetArrayLength() > 0 &&
+                document.RootElement[0].ValueKind == JsonValueKind.Object)
+                return JsonSerializer.Deserialize<PostedRideStopDraft[]>(json) ?? [];
             var labels = JsonSerializer.Deserialize<string[]>(json) ?? [];
             return labels.Select((address, index) => new PostedRideStopDraft(address, MatchPlace(address)?.Id, (index + 1) * 10, index))
                 .ToArray();

@@ -13,7 +13,7 @@ namespace DashLane.Controllers;
 [Authorize]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class RidesController(RideService rides, TimeProvider clock, MembershipService membership,
-    IWebHostEnvironment environment) : Controller
+    IWebHostEnvironment environment, LocationRouteService locations) : Controller
 {
     private const string DraftKey = "RideDraft";
     private static readonly TimeZoneInfo Toronto = TimeZoneInfo.FindSystemTimeZoneById("America/Toronto");
@@ -33,6 +33,8 @@ public class RidesController(RideService rides, TimeProvider clock, MembershipSe
         if (edit && ReadDraft() is { } draft)
         {
             form = new RideRequestForm { PickupId = draft.Pickup.Id, DestinationId = draft.Destination.Id,
+                OriginAddress = draft.Pickup.Address, OriginLatitude = draft.Pickup.Latitude, OriginLongitude = draft.Pickup.Longitude,
+                DestinationAddress = draft.Destination.Address, DestinationLatitude = draft.Destination.Latitude, DestinationLongitude = draft.Destination.Longitude,
                 Tier = draft.Quote.Tier, Passengers = draft.Passengers, RequiresWheelchairAccess = draft.RequiresWheelchairAccess,
                 ScheduledLocal = draft.ScheduledUtc is DateTime utc
                     ? TimeZoneInfo.ConvertTimeFromUtc(utc, Toronto).ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture) : null };
@@ -75,8 +77,10 @@ public class RidesController(RideService rides, TimeProvider clock, MembershipSe
             ModelState.Remove("Form.RequiresWheelchairAccess");
         }
         ViewData["LiveRideQuotes"] = await QuoteCatalogAsync(null, null, ct);
-        var route = RideRouteCatalog.Find(form.PickupId, form.DestinationId);
-        if (route == null) ModelState.AddModelError("Form.DestinationId", "Choose two different supported stops.");
+        ResolvedLocationRoute? resolved = null;
+        try { resolved = await locations.ResolveAsync(form, form.PickupId, form.DestinationId, null, ct); }
+        catch (ArgumentException error) { ModelState.AddModelError("Form.DestinationId", error.Message); }
+        var route = resolved?.Route;
         DateTime? scheduled = null;
         if (!string.IsNullOrWhiteSpace(form.ScheduledLocal))
         {
@@ -92,9 +96,9 @@ public class RidesController(RideService rides, TimeProvider clock, MembershipSe
         if (quote == null) ModelState.AddModelError("Form.Tier", "Choose a tier that supports your passenger and accessibility needs.");
         if (intent == "continue" && quote != null && form.ExpectedFare == quote.Fare && form.ExpectedSurge == quote.SurgeMultiplier)
         {
-            var places = RideRouteCatalog.View.Places;
-            var draft = new RideDraft(places.Single(p => p.Id == route.PickupId), places.Single(p => p.Id == route.DestinationId),
-                route, quote, form.Passengers, form.RequiresWheelchairAccess, scheduled, clock.GetUtcNow()) { Id = Guid.NewGuid() };
+            var draft = new RideDraft(resolved!.Origin, resolved.Destination,
+                route with { Points = [new(resolved.Origin.Latitude, resolved.Origin.Longitude), new(resolved.Destination.Latitude, resolved.Destination.Longitude)] },
+                quote, form.Passengers, form.RequiresWheelchairAccess, scheduled, clock.GetUtcNow()) { Id = Guid.NewGuid() };
             TempData[DraftKey] = JsonSerializer.Serialize(draft);
             return RedirectToAction(nameof(Confirm));
         }

@@ -9,7 +9,7 @@ namespace DashLane.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/driver")]
-public class DriverApiController(DriverService drivers, RideService rides, MembershipService membership) : ControllerBase
+public class DriverApiController(DriverService drivers, RideService rides, MembershipService membership, LocationRouteService locations) : ControllerBase
 {
     [HttpGet("earnings")]
     public async Task<IActionResult> Earnings(CancellationToken ct)
@@ -37,7 +37,8 @@ public class DriverApiController(DriverService drivers, RideService rides, Membe
             return BadRequest(new { message = "Seat count exceeds your registered vehicle capacity." });
         try
         {
-            var metrics = DriverRoutePlanner.Measure(request.OriginPlaceId, request.DestinationPlaceId, request.Stops);
+            var resolved = await locations.ResolveAsync(request, request.OriginPlaceId, request.DestinationPlaceId, request.Stops, ct);
+            var metrics = resolved.Route;
             var payout = drivers.EstimatePayout(new EstimatePayoutRequest {
                 Tier = profile.Vehicle.Tier, DistanceKm = metrics.DistanceKm,
                 DurationMin = metrics.DurationMin, AvailableSeats = request.AvailableSeats

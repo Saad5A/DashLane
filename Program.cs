@@ -45,6 +45,13 @@ builder.Services.AddDbContext<DashLaneContext>(options =>
 builder.Services.AddScoped<MembershipService>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<RideService>();
+builder.Services.AddMemoryCache();
+builder.Services.AddScoped<LocationRouteService>();
+builder.Services.AddScoped<LocationSearchService>();
+builder.Services.AddHttpClient("routing", client => client.Timeout = TimeSpan.FromSeconds(6));
+builder.Services.AddMemoryCache();
+builder.Services.AddScoped<LocationRouteService>();
+builder.Services.AddHttpClient("routing", client => client.Timeout = TimeSpan.FromSeconds(6));
 builder.Services.AddScoped<DriverService>();
 builder.Services.AddHostedService<DispatchExpiryWorker>();
 builder.Services.AddScoped<OtpSender>();

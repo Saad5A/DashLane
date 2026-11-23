@@ -78,7 +78,7 @@ public class HomeController : Controller
             .Where(r => r.Driver.MemberId == member.Id)
             .OrderByDescending(r => r.DepartureTime).ToListAsync(ct);
         var trips = bookings.Select(r => new RecentTripItemViewModel(r.Id, r.RequestedUtc,
-                DashboardPlace(r.PickupLatitude, r.PickupLongitude), DashboardPlace(r.DestinationLatitude, r.DestinationLongitude),
+                r.PickupAddress ?? DashboardPlace(r.PickupLatitude, r.PickupLongitude), r.DestinationAddress ?? DashboardPlace(r.DestinationLatitude, r.DestinationLongitude),
                 r.RiderId == member.Id ? "Rider" : "Driver", r.Fare, r.Status.ToString(), false))
             .Concat(posted.Select(r => new RecentTripItemViewModel(r.Id, r.DepartureTime,
                 r.OriginAddress, r.DestinationAddress, "Driver", r.EstimatedPricePerSeat, r.Status.ToString(), true)))
@@ -129,7 +129,7 @@ public class HomeController : Controller
             RequiresWheelchairAccess = await _db.RideBookings.AsNoTracking().Where(r => r.RiderId == member.Id)
                 .OrderByDescending(r => r.RequestedUtc).Select(r => r.RequiresWheelchairAccess).FirstOrDefaultAsync(ct),
             RecentTrips = recent.Select(r => new RecentTripItemViewModel(r.Id, r.RequestedUtc,
-                DashboardPlace(r.PickupLatitude, r.PickupLongitude), DashboardPlace(r.DestinationLatitude, r.DestinationLongitude),
+                r.PickupAddress ?? DashboardPlace(r.PickupLatitude, r.PickupLongitude), r.DestinationAddress ?? DashboardPlace(r.DestinationLatitude, r.DestinationLongitude),
                 r.RiderId == member.Id ? "Rider" : "Driver", r.Fare, r.Status.ToString(), false))
                 .Concat(recentPosts.Select(r => new RecentTripItemViewModel(r.Id, r.DepartureTime,
                     r.OriginAddress, r.DestinationAddress, "Driver", r.EstimatedPricePerSeat, r.Status.ToString(), true)))
@@ -138,8 +138,8 @@ public class HomeController : Controller
         if (active != null)
         {
             model.ActiveTripId = active.Id;
-            model.Origin = DashboardPlace(active.PickupLatitude, active.PickupLongitude);
-            model.Destination = DashboardPlace(active.DestinationLatitude, active.DestinationLongitude);
+            model.Origin = active.PickupAddress ?? DashboardPlace(active.PickupLatitude, active.PickupLongitude);
+            model.Destination = active.DestinationAddress ?? DashboardPlace(active.DestinationLatitude, active.DestinationLongitude);
             model.TripStatus = active.Status.ToString();
             model.DepartureTime = active.PickupEtaUtc;
             model.QuotedFare = active.QuotedFare ?? active.Fare;

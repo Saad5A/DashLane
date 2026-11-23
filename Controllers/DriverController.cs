@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace DashLane.Controllers;
 
 [Authorize]
-public class DriverController(DriverService drivers, MembershipService membership, TimeProvider clock) : Controller
+public class DriverController(DriverService drivers, MembershipService membership, TimeProvider clock, LocationRouteService locations) : Controller
 {
     private const string DraftKey = "PostedRideDraft";
     private static readonly TimeZoneInfo Toronto = TimeZoneInfo.FindSystemTimeZoneById("America/Toronto");
@@ -99,38 +99,14 @@ public class DriverController(DriverService drivers, MembershipService membershi
             return View(input);
         }
 
-        if (string.IsNullOrWhiteSpace(input.OriginPlaceId) || string.IsNullOrWhiteSpace(input.DestinationPlaceId))
-        {
-            input.Error = "Choose an origin and destination.";
-            return View(input);
-        }
-
-        if (input.OriginPlaceId == input.DestinationPlaceId)
-        {
-            input.Error = "Origin and destination must be different stops.";
-            return View(input);
-        }
-
-        var corridor = RideRouteCatalog.Find(input.OriginPlaceId, input.DestinationPlaceId);
-        if (corridor == null)
-        {
-            input.Error = "Choose two supported stops with a known corridor.";
-            return View(input);
-        }
-
-        var places = RideRouteCatalog.View.Places.ToDictionary(place => place.Id);
-        if (!places.TryGetValue(input.OriginPlaceId, out var origin) ||
-            !places.TryGetValue(input.DestinationPlaceId, out var destination))
-        {
-            input.Error = "Choose valid catalog stops.";
-            return View(input);
-        }
-
         var stops = NormalizeStops(input.Stops);
         input.Stops = stops;
-        (decimal DistanceKm, decimal DurationMin) metrics;
-        try { metrics = DriverRoutePlanner.Measure(origin.Id, destination.Id, stops); }
+        ResolvedLocationRoute resolved;
+        try { resolved = await locations.ResolveAsync(input, input.OriginPlaceId, input.DestinationPlaceId, stops, ct); }
         catch (ArgumentException error) { input.Error = error.Message; return View(input); }
+        var origin = resolved.Origin;
+        var destination = resolved.Destination;
+        var metrics = (resolved.Route.DistanceKm, resolved.Route.DurationMin);
         if (input.AvailableSeats > profile.Vehicle.PassengerCapacity)
         {
             input.Error = $"Choose up to {profile.Vehicle.PassengerCapacity} seats for your registered vehicle.";
@@ -168,8 +144,8 @@ public class DriverController(DriverService drivers, MembershipService membershi
         var draft = new PostedRideDraft(
             origin.Id,
             destination.Id,
-            $"{origin.Name} · {origin.Address}",
-            $"{destination.Name} · {destination.Address}",
+            origin.Address,
+            destination.Address,
             departureUtc,
             metrics.DistanceKm,
             metrics.DurationMin,
@@ -177,14 +153,14 @@ public class DriverController(DriverService drivers, MembershipService membershi
                 stop.Address.Trim(),
                 string.IsNullOrWhiteSpace(stop.PlaceId) ? null : stop.PlaceId,
                 stop.ArrivalOffsetMin,
-                index)).ToArray(),
+                index, stop.Latitude, stop.Longitude)).ToArray(),
             previous?.PickupInstructions,
             previous?.LuggageAllowance,
             input.AvailableSeats,
             previous?.AutoApproveRiders ?? true,
             payout.EstimatedPricePerSeat,
             payout.EstimatedTotalEarnings,
-            profile.Vehicle.Tier);
+            profile.Vehicle.Tier, origin.Latitude, origin.Longitude, destination.Latitude, destination.Longitude);
 
         TempData[DraftKey] = JsonSerializer.Serialize(draft);
         return RedirectToAction(nameof(PostDetails));
@@ -396,6 +372,10 @@ public class DriverController(DriverService drivers, MembershipService membershi
         if (draft == null)
             return model;
 
+        model.OriginAddress = draft.OriginAddress;
+        model.DestinationAddress = draft.DestinationAddress;
+        model.OriginLatitude = draft.OriginLatitude; model.OriginLongitude = draft.OriginLongitude;
+        model.DestinationLatitude = draft.DestinationLatitude; model.DestinationLongitude = draft.DestinationLongitude;
         model.OriginPlaceId = draft.OriginPlaceId;
         model.DestinationPlaceId = draft.DestinationPlaceId;
         model.AvailableSeats = draft.AvailableSeats;
@@ -406,7 +386,7 @@ public class DriverController(DriverService drivers, MembershipService membershi
             .Select(stop => new PostRouteStopInput
             {
                 Address = stop.Address,
-                PlaceId = stop.PlaceId,
+                PlaceId = stop.PlaceId, Latitude = stop.Latitude, Longitude = stop.Longitude,
                 ArrivalOffsetMin = stop.ArrivalOffsetMin
             }).ToList();
 
@@ -453,7 +433,7 @@ public class DriverController(DriverService drivers, MembershipService membershi
             cleaned.Add(new PostRouteStopInput
             {
                 Address = address,
-                PlaceId = placeId,
+                PlaceId = placeId, Latitude = stop.Latitude, Longitude = stop.Longitude,
                 ArrivalOffsetMin = Math.Clamp(stop.ArrivalOffsetMin <= 0 ? 10 : stop.ArrivalOffsetMin, 1, 600)
             });
         }

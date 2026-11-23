@@ -25,6 +25,8 @@ public class DashLaneContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<RideBooking>().Property(r => r.PickupAddress).HasMaxLength(200);
+        modelBuilder.Entity<RideBooking>().Property(r => r.DestinationAddress).HasMaxLength(200);
         modelBuilder.Entity<DriverProfile>().HasIndex(driver => driver.MemberId).IsUnique();
         modelBuilder.Entity<DriverProfile>().HasIndex(driver => driver.Availability);
         modelBuilder.Entity<DriverProfile>().Property(driver => driver.LicenseNumber).HasMaxLength(64);

@@ -247,6 +247,7 @@ public partial class RideService(DashLaneContext db, TimeProvider clock)
 
         var ride = new RideBooking
         {
+            PickupAddress = draft.Pickup.Address, DestinationAddress = draft.Destination.Address,
             Id = draft.Id, RiderId = riderId, Tier = draft.Quote.Tier, Status = RideStatus.Requested,
             PickupLatitude = draft.Pickup.Latitude, PickupLongitude = draft.Pickup.Longitude,
             DestinationLatitude = draft.Destination.Latitude, DestinationLongitude = draft.Destination.Longitude,

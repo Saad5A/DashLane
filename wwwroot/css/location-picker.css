@@ -1,0 +1,16 @@
+.location-field { position:relative; min-width:0; }
+.rider-workflow .location-input { width:100%; height:48px; padding:0 16px; border:1px solid var(--line-2); border-radius:999px; background:var(--surface); color:var(--text); font:inherit; box-sizing:border-box; }
+.rider-workflow .location-input:focus { outline:2px solid var(--accent-line); outline-offset:2px; }
+.location-results { position:absolute; left:0; right:0; top:calc(100% + 8px); background:var(--surface,#fff); border:1px solid var(--line-2); border-top:3px solid var(--accent); border-radius:var(--r-lg); padding:6px; box-shadow:var(--lift); z-index:1100; max-height:330px; overflow-y:auto; }
+.location-results[hidden] { display:none; }
+.location-results button { width:100%; border:0; border-radius:var(--r-sm); text-align:left; padding:12px; background:transparent; color:var(--text); display:grid; gap:4px; cursor:pointer; }
+.location-results button:hover,.location-results button[aria-selected=true] { background:var(--accent-soft); }
+.location-results strong { font-size:13px; font-weight:600; }
+.location-results small { color:var(--text-2); font-size:11px; overflow-wrap:anywhere; }
+.location-attribution { display:block; padding:8px; color:var(--text-2); font-size:10px; }
+.location-swap { justify-self:center; border:1px solid var(--line-2); border-radius:999px; background:var(--surface); color:var(--accent-text); padding:7px 18px; }
+.location-pin { display:grid; place-items:center; border-radius:50% 50% 50% 0; background:#ffbd21; color:#121110; border:2px solid #fff; font-weight:700; box-shadow:0 2px 8px #0003; }
+.post-route-card,.post-stops-list,.post-stop-row,.post-stop-fields,.ride-stop { overflow:visible !important; }
+.post-map-help,.ride-help { overflow-wrap:anywhere; }
+.trip-return-card { margin-top:20px; }
+.location-field input[type=hidden] { display:none; }

@@ -11,14 +11,16 @@ public record RideRequestViewModel(IReadOnlyList<RidePlace> Places, IReadOnlyLis
     IReadOnlyList<RideTierOption> Tiers, RideSelection? Initial = null,
     RideRequestForm? Form = null, IReadOnlyList<TierFare>? Quotes = null, RidePreview? Preview = null);
 
-public class RideRequestForm
+public class RideRequestForm : LocationRouteInput
 {
-    [Required] public string PickupId { get; set; } = "";
-    [Required] public string DestinationId { get; set; } = "";
+    public string? PickupId { get; set; }
+    public string? DestinationId { get; set; }
     [EnumDataType(typeof(VehicleTier))] public VehicleTier Tier { get; set; }
     [Range(1, 6)] public int Passengers { get; set; } = 1;
     public bool RequiresWheelchairAccess { get; set; }
     public string? ScheduledLocal { get; set; }
+    public decimal? DistanceKm { get; set; }
+    public decimal? DurationMinutes { get; set; }
     public decimal? ExpectedFare { get; set; }
     public decimal? ExpectedSurge { get; set; }
 }

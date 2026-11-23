@@ -7,6 +7,8 @@ public class PostRouteStopInput
     [Required, StringLength(200)]
     public string Address { get; set; } = "";
 
+    [Range(-90d, 90d)] public double? Latitude { get; set; }
+    [Range(-180d, 180d)] public double? Longitude { get; set; }
     [StringLength(40)]
     public string? PlaceId { get; set; }
 
@@ -15,13 +17,13 @@ public class PostRouteStopInput
     public int ArrivalOffsetMin { get; set; } = 10;
 }
 
-public class PostRouteViewModel
+public class PostRouteViewModel : LocationRouteInput
 {
-    [Required, StringLength(40)]
-    public string OriginPlaceId { get; set; } = "";
+    [StringLength(40)]
+    public string? OriginPlaceId { get; set; }
 
-    [Required, StringLength(40)]
-    public string DestinationPlaceId { get; set; } = "";
+    [StringLength(40)]
+    public string? DestinationPlaceId { get; set; }
 
     [Required(ErrorMessage = "Choose a departure date and time.")]
     [DataType(DataType.DateTime)]
@@ -46,7 +48,7 @@ public class PostRouteViewModel
     public IReadOnlyList<RidePreview> Routes { get; set; } = [];
 }
 
-public record PostedRideStopDraft(string Address, string? PlaceId, int ArrivalOffsetMin, int Order);
+public record PostedRideStopDraft(string Address, string? PlaceId, int ArrivalOffsetMin, int Order, double? Latitude = null, double? Longitude = null);
 
 public record PostedRideDraft(
     string OriginPlaceId,
@@ -63,4 +65,5 @@ public record PostedRideDraft(
     bool AutoApproveRiders = true,
     decimal EstimatedPricePerSeat = 0m,
     decimal EstimatedTotalEarnings = 0m,
-    VehicleTier? Tier = null);
+    VehicleTier? Tier = null, double? OriginLatitude = null, double? OriginLongitude = null,
+    double? DestinationLatitude = null, double? DestinationLongitude = null);

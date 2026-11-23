@@ -5,6 +5,7 @@
 }
 
 @section Styles {
+    <link rel="stylesheet" href="~/css/location-picker.css" asp-append-version="true" />
     <partial name="_DriverMapAssets" />
     <link rel="stylesheet" href="~/css/fonts.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/rider-theme.css" asp-append-version="true" />
@@ -18,7 +19,7 @@
     <partial name="_DriverReturnLinks" />
     <partial name="_PostRideSteps" />
 
-    <form class="ride-grid" method="post" asp-action="PostRoute" id="post-route-form" data-preview-url="@Url.Action("RoutePreview", "DriverApi")">
+    <form class="ride-grid" method="post" asp-action="PostRoute" id="post-route-form" data-location-module="driver" data-preview-url="@Url.Action("RoutePreview", "DriverApi")">
         @Html.AntiForgeryToken()
         <div asp-validation-summary="All" class="post-alert" role="alert"></div>
         <input type="hidden" asp-for="StopsJson" id="StopsJson" />
@@ -43,15 +44,9 @@
                 <h2>Origin &amp; destination</h2>
                 <div class="post-waypoint-shell">
                     <div class="post-waypoint-block">
-                        <label for="OriginPlaceId">Origin</label>
+                        <label for="OriginAddress">Origin</label>
                         <div class="ride-stop ride-stop-start">
-                            <select asp-for="OriginPlaceId" id="OriginPlaceId" required>
-                                <option value="">Choose origin</option>
-                                @foreach (var place in Model.Places)
-                                {
-                                    <option value="@place.Id">@place.Name · @place.Address</option>
-                                }
-                            </select>
+                            <div class="location-field" data-location-side="origin"><input asp-for="OriginAddress" class="ride-input location-input" placeholder="Search any address or place" autocomplete="off" required /><input asp-for="OriginPlaceId" type="hidden" /><input asp-for="OriginLatitude" type="hidden" /><input asp-for="OriginLongitude" type="hidden" /></div>
                         </div>
                     </div>
 
@@ -62,15 +57,9 @@
                     </div>
 
                     <div class="post-waypoint-block">
-                        <label for="DestinationPlaceId">Destination</label>
+                        <label for="DestinationAddress">Destination</label>
                         <div class="ride-stop ride-stop-end">
-                            <select asp-for="DestinationPlaceId" id="DestinationPlaceId" required>
-                                <option value="">Choose destination</option>
-                                @foreach (var place in Model.Places)
-                                {
-                                    <option value="@place.Id">@place.Name · @place.Address</option>
-                                }
-                            </select>
+                            <div class="location-field" data-location-side="destination"><input asp-for="DestinationAddress" class="ride-input location-input" placeholder="Search any address or place" autocomplete="off" required /><input asp-for="DestinationPlaceId" type="hidden" /><input asp-for="DestinationLatitude" type="hidden" /><input asp-for="DestinationLongitude" type="hidden" /></div>
                         </div>
                     </div>
                 </div>
@@ -104,10 +93,7 @@
                         <div class="post-stop-fields">
                             <label>
                                 Address
-                                <select class="post-input" data-stop-address required>
-                                    <option value="">Choose a pickup stop</option>
-                                    @foreach (var place in Model.Places) { <option value="@place.Name · @place.Address">@place.Name - @place.Address</option> }
-                                </select>
+                                <input class="post-input location-input" data-stop-address autocomplete="off" required />
                             </label>
                             <input type="hidden" data-stop-place />
                             <label>
@@ -134,7 +120,7 @@
                     <span class="ride-chip">Greater Toronto Area</span>
                 </header>
                 <div id="post-map" class="driver-live-map" aria-label="Interactive route map of supported GTA stops"></div>
-                <p class="post-map-help">Click a stop for origin, then another for destination. Add stopovers from the supported stops below.</p>
+                <p class="post-map-help">Click the map or drag a pin to set any location. Search addresses for optional stopovers.</p>
                 <p id="route-map-status" class="post-map-help" role="status"></p>
                 <dl class="ride-metrics">
                     <div><dt>Total distance</dt><dd class="post-tabular" id="route-distance">—</dd></div>
@@ -160,12 +146,12 @@
         tier = ViewData["VehicleTier"],
         places = Model.Places,
         routes = Model.Routes,
-        stops = Model.Stops.Select(stop => new { stop.Address, stop.PlaceId, stop.ArrivalOffsetMin }),
+        stops = Model.Stops.Select(stop => new { stop.Address, stop.PlaceId, stop.ArrivalOffsetMin, stop.Latitude, stop.Longitude }),
         distanceKm = Model.DistanceKm,
         durationMin = Model.DurationMin
     }, new System.Text.Json.JsonSerializerOptions { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase }))</script>
 </section>
 
 @section Scripts {
-    <script src="~/js/driver-post-route.js" asp-append-version="true" defer></script>
+    <script src="~/js/location-picker.js" asp-append-version="true" defer></script>
 }

@@ -10,7 +10,9 @@ public static class RideRouteCatalog
         new("port-credit", "Port Credit GO", "30 Queen St E, Mississauga", 43.5566, -79.5865),
         new("square-one", "Square One", "100 City Centre Dr, Mississauga", 43.5931, -79.6426),
         new("pearson", "Pearson Airport, Terminal 1", "6301 Silver Dart Dr, Mississauga", 43.6812, -79.6115),
-        new("union", "Union Station", "65 Front St W, Toronto", 43.6453, -79.3806)
+        new("union", "Union Station", "65 Front St W, Toronto", 43.6453, -79.3806),
+        new("sheridan-davis", "Sheridan Davis", "7899 McLaughlin Rd, Brampton", 43.6564, -79.7396),
+        new("sheridan-trafalgar", "Sheridan Trafalgar", "1430 Trafalgar Rd, Oakville", 43.4690, -79.6990)
     ];
 
     // Approximate road corridors for the supported stops, with off-peak estimates.
