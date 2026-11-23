@@ -131,6 +131,7 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<DashLaneContext>();
     await DatabaseInitializer.InitializeAsync(db);
+    await SampleDataSeeder.SeedAsync(db);
 }
 
 app.Run();
