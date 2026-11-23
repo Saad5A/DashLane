@@ -228,7 +228,7 @@ public partial class RideService(DashLaneContext db, TimeProvider clock)
             return existing.RiderId == riderId ? new(existing.Id, null) : new(null, "This draft is unavailable.");
 
         var now = clock.GetUtcNow().UtcDateTime;
-        if (draft.Confirmation?.DriverId is not > 0 || draft.ScheduledUtc > now)
+        if (draft.Confirmation?.DriverId is not > 0 || (draft.PostedRideId == null && draft.ScheduledUtc > now))
             return new(null, "Checkout requires a live driver and an immediate departure.");
         if (input.Method is not ("Card" or "Wallet"))
             return new(null, "Choose a supported test payment method.");
@@ -247,6 +247,7 @@ public partial class RideService(DashLaneContext db, TimeProvider clock)
 
         var ride = new RideBooking
         {
+            PostedRideId = draft.PostedRideId, ScheduledDepartureUtc = draft.PostedRideId == null ? null : draft.ScheduledUtc,
             PickupAddress = draft.Pickup.Address, DestinationAddress = draft.Destination.Address,
             Id = draft.Id, RiderId = riderId, Tier = draft.Quote.Tier, Status = RideStatus.Requested,
             PickupLatitude = draft.Pickup.Latitude, PickupLongitude = draft.Pickup.Longitude,
@@ -258,7 +259,27 @@ public partial class RideService(DashLaneContext db, TimeProvider clock)
             SurgeMultiplier = draft.Quote.SurgeMultiplier, PromoDiscount = fare.Discount,
             IncludedTax = fare.Tax, Fare = fare.Total, Promotion = promotion, RequestedUtc = now
         };
-        await OfferNextAsync(ride, ct, draft.Confirmation.DriverId);
+        if (draft.PostedRideId is Guid postedId)
+        {
+            var posted = await db.PostedRides.Include(p => p.Driver).Include(p => p.Vehicle).Include(p => p.Driver.Member)
+                .SingleOrDefaultAsync(p => p.Id == postedId, ct);
+            if (posted == null || posted.Driver.MemberId == riderId || !posted.AutoApproveRiders ||
+                posted.Status is not (PostedRideStatus.Active or PostedRideStatus.Scheduled) || posted.DepartureTime <= now ||
+                posted.AvailableSeats < draft.Passengers || posted.DriverProfileId != draft.Confirmation.DriverId ||
+                posted.Vehicle.Tier != draft.Quote.Tier || posted.Vehicle.PassengerCapacity < draft.Passengers ||
+                (draft.RequiresWheelchairAccess && !posted.Vehicle.WheelchairAccessible) ||
+                !posted.Driver.LicenseVerified || !posted.Driver.BackgroundCheckVerified || !posted.Driver.Member.PhoneVerified ||
+                posted.DepartureTime != draft.ScheduledUtc || FareSchedule.Money(posted.EstimatedPricePerSeat * draft.Passengers) != draft.Quote.Fare)
+                return new(null, "This listing, fare or seat availability changed. Return to Driver Match and select it again.");
+            if (posted.OriginAddress != draft.Pickup.Address || posted.DestinationAddress != draft.Destination.Address ||
+                posted.OriginLatitude != draft.Pickup.Latitude || posted.OriginLongitude != draft.Pickup.Longitude ||
+                posted.DestinationLatitude != draft.Destination.Latitude || posted.DestinationLongitude != draft.Destination.Longitude)
+                return new(null, "This posted route changed. Return to Driver Match and select it again.");
+            posted.AvailableSeats -= draft.Passengers;
+            ride.Driver = posted.Driver; ride.DriverProfileId = posted.DriverProfileId;
+            ride.Status = RideStatus.Assigned; ride.AssignedUtc = now; ride.PickupEtaUtc = posted.DepartureTime;
+        }
+        else await OfferNextAsync(ride, ct, draft.Confirmation.DriverId);
         if (ride.Driver == null)
             return new(null, "This driver is no longer available. Return to Driver & Details to choose another.");
         db.RideBookings.Add(ride);

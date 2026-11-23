@@ -32,7 +32,7 @@ public record TripStatusViewModel(Guid Id, string Status, bool IsDriver, string?
     decimal LockedFare, decimal Surge, decimal Discount, decimal? IncludedTax, decimal? Paid, string? PaymentMethod,
     string? PaymentReference, bool Reviewed, IReadOnlyList<TripChatLine> Messages, bool CanAdvance,
     DateTime? StartedUtc = null, DateTime? CompletedUtc = null, RideFareSnapshot? FareBreakdown = null,
-    DateTime? FreeCancellationUntilUtc = null);
+    DateTime? FreeCancellationUntilUtc = null, Guid? PostedRideId = null, DateTime? ScheduledDepartureUtc = null);
 
 public record TripChatLine(string Sender, string Text, DateTime CreatedUtc);
 public record TripTextInput([Required, StringLength(500)] string Text);

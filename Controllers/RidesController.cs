@@ -124,6 +124,20 @@ public class RidesController(RideService rides, TimeProvider clock, MembershipSe
     {
         if (ReadDraft() is not { } draft || input.DraftId != draft.Id) return RedirectToAction(nameof(Confirm));
         var model = await ConfirmModelAsync(draft, input, ct);
+        if (input.PostedRideId is Guid postedId && ModelState.IsValid && await MemberIdAsync() is int riderId)
+        {
+            var postedDraft = await rides.SelectPostedAsync(draft, postedId, riderId, ct);
+            if (postedDraft?.Confirmation is { } confirmation)
+            {
+                postedDraft = postedDraft with { Confirmation = new RideConfirmation {
+                    DraftId = confirmation.DraftId, DriverId = confirmation.DriverId, DriverName = confirmation.DriverName,
+                    Vehicle = confirmation.Vehicle, PickupInstructions = input.PickupInstructions?.Trim(), DriverNote = input.DriverNote?.Trim() } };
+                TempData[DraftKey] = JsonSerializer.Serialize(postedDraft);
+                return RedirectToAction(nameof(Checkout));
+            }
+            ModelState.AddModelError("", "This posted ride is no longer available. Choose another listing.");
+            return View(model);
+        }
         if (!ModelState.IsValid || !model.Drivers.Any(d => d.Id == input.DriverId))
         {
             ModelState.AddModelError("", "Choose an available driver and keep each note to 200 characters.");
@@ -250,7 +264,7 @@ public class RidesController(RideService rides, TimeProvider clock, MembershipSe
     private CheckoutViewModel CheckoutModel(RideDraft draft, CheckoutInput? input = null)
     {
         var fare = CheckoutFare.From(draft);
-        var notice = draft.ScheduledUtc > clock.GetUtcNow().UtcDateTime
+        var notice = draft.PostedRideId == null && draft.ScheduledUtc > clock.GetUtcNow().UtcDateTime
             ? "Scheduled rides can be previewed. Test checkout supports immediate departures." : null;
         return new(draft, fare, notice == null, notice,
             input ?? new CheckoutInput(draft.Id, "Card", null, fare.Total));
@@ -274,7 +288,8 @@ public class RidesController(RideService rides, TimeProvider clock, MembershipSe
                 RideService.DistanceKm(draft.Pickup.Latitude, draft.Pickup.Longitude, d.Latitude, d.Longitude) * 2.4))))).ToList();
         return new(draft, options, new RideDriverSelectionInput { DraftId = draft.Id,
             DriverId = options.FirstOrDefault(d => d.Id == input?.DriverId)?.Id ?? options.FirstOrDefault()?.Id,
-            PickupInstructions = input?.PickupInstructions, DriverNote = input?.DriverNote });
+            PickupInstructions = input?.PickupInstructions, DriverNote = input?.DriverNote })
+        { PostedRides = await MemberIdAsync() is int memberId ? await rides.PostedOptionsAsync(draft, memberId, ct) : [] };
     }
 
     private RideDraft? ReadDraft() => ReadDraft(TempData);

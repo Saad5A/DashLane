@@ -81,6 +81,8 @@ public class PostedRide
 
 public class RideBooking
 {
+    public Guid? PostedRideId { get; set; }
+    public DateTime? ScheduledDepartureUtc { get; set; }
     public string? PickupAddress { get; set; }
     public string? DestinationAddress { get; set; }
     public Guid Id { get; set; }

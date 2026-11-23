@@ -9,6 +9,9 @@
     <partial name="_RideReturnLinks" />
     <partial name="_RideSteps" model="3" />
     <header class="ride-page-heading"><div><span class="ride-eyebrow">One last look</span><h1>Your fare. All upfront.</h1><p>Review the details, choose a test payment method, and you're ready to go.</p></div><span class="ride-chip checkout-lock">@Icon.Get("shield",16) Price locked</span></header>
+    @if (draft.PostedRideId != null) {
+        <p class="ride-notice">You selected a posted ride. Departure: <strong>@TimeZoneInfo.ConvertTimeFromUtc(draft.ScheduledUtc!.Value, TimeZoneInfo.FindSystemTimeZoneById("America/Toronto")).ToString("MMM d, yyyy 'at' h:mm tt") Eastern time</strong>. The total covers @draft.Passengers seat(s). Cancellation is free until two minutes after scheduled departure.</p>
+    }
     <form class="ride-grid" asp-controller="Rides" asp-action="Checkout" method="post">
         <input asp-for="Input.DraftId" type="hidden" /><input asp-for="Input.ExpectedTotal" type="hidden" />
         <div class="ride-selector"><div asp-validation-summary="All" class="ride-validation" role="alert"></div>
@@ -23,7 +26,7 @@
         <aside class="ride-aside"><section class="ride-card ride-summary checkout-fare ride-hero-card"><div class="ride-route-summary checkout-corridor"><span class="ride-eyebrow">Your confirmed route</span><p>@draft.Pickup.Name @Icon.Get("arrow-right",14) @draft.Destination.Name</p><p class="ride-help tabular-nums">@draft.Route.DistanceKm km · approximately @draft.Route.DurationMin minutes</p></div><div class="ride-section-heading"><h2>Guaranteed Fare Breakdown</h2><span class="ride-chip ride-service-pill">Price locked</span></div>
             @if(draft.Quote.SurgeMultiplier > 1) { <span class="ride-chip is-warning">@draft.Quote.SurgeMultiplier.ToString("0.00")× demand multiplier · locked</span> }<dl class="ride-breakdown tabular-nums"><div><dt>Base fare</dt><dd>@fare.Base.ToString("C",cad)</dd></div><div><dt>Distance · @draft.Route.DistanceKm km</dt><dd>@fare.Distance.ToString("C",cad)</dd></div><div><dt>Time · @draft.Route.DurationMin min</dt><dd>@fare.Duration.ToString("C",cad)</dd></div><div><dt>Surge adjustment · @draft.Quote.SurgeMultiplier.ToString("0.00")×</dt><dd>@fare.Surge.ToString("C",cad)</dd></div><div><dt>Tier minimum adjustment</dt><dd>@fare.MinimumAdjustment.ToString("C",cad)</dd></div><div><dt>Locked fare</dt><dd>@fare.LockedTotal.ToString("C",cad)</dd></div><div><dt>Promotion discount</dt><dd>−@fare.Discount.ToString("C",cad)</dd></div><div><dt>Included HST · 13%</dt><dd>@fare.Tax.ToString("C",cad)</dd></div><div class="ride-total checkout-total"><dt>Total · CAD</dt><dd>@fare.Total.ToString("C",cad)</dd></div></dl>
             <p class="ride-help">The confirmed fare includes HST. Later demand changes won't increase your locked price.</p>@if(Model.Notice != null) { <p class="ride-notice" role="status">@Model.Notice</p> }
-            <p class="checkout-terms">Free cancellation within 2 minutes of assignment. <a asp-controller="Rides" asp-action="Policy" asp-fragment="cancellation">View cancellation policy</a></p>
+            <p class="checkout-terms">@(draft.PostedRideId == null ? "Free cancellation within 2 minutes of assignment." : "Free cancellation until 2 minutes after scheduled departure.") <a asp-controller="Rides" asp-action="Policy" asp-fragment="cancellation">View cancellation policy</a></p>
         </section></aside>
     </form>
 </section>

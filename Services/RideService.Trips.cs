@@ -25,7 +25,7 @@ public partial class RideService
         ride.Status is RideStatus.Assigned or RideStatus.Arrived or RideStatus.InProgress;
 
     private static decimal CancellationCharge(RideBooking ride, DateTime now) =>
-        ride.AssignedUtc is DateTime assigned && now > assigned.AddMinutes(2) && !IsLate(ride, now) ? 5m : 0m;
+        (ride.ScheduledDepartureUtc ?? ride.AssignedUtc) is DateTime assigned && now > assigned.AddMinutes(2) && !IsLate(ride, now) ? 5m : 0m;
 
     private static RideMapPoint Position(RideBooking ride) => CanChat(ride) && ride.Driver is { } driver
         ? new(driver.Latitude, driver.Longitude) : new(ride.PickupLatitude, ride.PickupLongitude);
@@ -61,7 +61,7 @@ public partial class RideService
                  demo && ride.Status == RideStatus.Requested && ride.DriverProfileId != null),
             ride.StartedUtc, ride.CompletedUtc,
             await db.FareSnapshots.AsNoTracking().SingleOrDefaultAsync(fare => fare.RideBookingId == id, ct),
-            ride.AssignedUtc?.AddMinutes(2));
+            (ride.ScheduledDepartureUtc ?? ride.AssignedUtc)?.AddMinutes(2), ride.PostedRideId, ride.ScheduledDepartureUtc);
     }
 
     public Task<string?> CancelTripAsync(Guid id, int memberId, decimal expectedFee, CancellationToken ct) =>
@@ -73,6 +73,8 @@ public partial class RideService
             var now = clock.GetUtcNow().UtcDateTime;
             var fee = CancellationCharge(ride, now);
             if (fee != expectedFee) return "The cancellation fee changed. Review the updated fee and confirm again.";
+            if (ride.PostedRideId is Guid postedId && db.PostedRides.Find(postedId) is { } posted)
+                posted.AvailableSeats += ride.Passengers;
             ReleaseDriver(ride);
             ride.Status = RideStatus.Cancelled;
             ride.CancelledUtc = now;
@@ -100,6 +102,7 @@ public partial class RideService
                     ride.AcceptanceDeadlineUtc = null;
                     break;
                 case RideStatus.Assigned:
+                    if (ride.ScheduledDepartureUtc > now) return "This posted ride has not reached its departure time.";
                     ride.Status = RideStatus.Arrived;
                     ride.ArrivedUtc = now;
                     break;
@@ -189,6 +192,7 @@ public partial class RideService
 
     private static void ReleaseDriver(RideBooking ride)
     {
+        if (ride.PostedRideId != null && ride.Status == RideStatus.Assigned) return;
         if (ride.Driver?.Availability is DriverAvailability.Dispatched or DriverAvailability.OnTrip)
             ride.Driver.Availability = DriverAvailability.Available;
     }

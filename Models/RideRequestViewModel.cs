@@ -33,4 +33,5 @@ public record RideDraft(RidePlace Pickup, RidePlace Destination, RidePreview Rou
 {
     public Guid Id { get; init; }
     public RideConfirmation? Confirmation { get; init; }
+    public Guid? PostedRideId { get; init; }
 }

@@ -1,4 +1,4 @@
-﻿.rider-workflow .confirm-driver { padding: 20px; display: grid; gap: 16px; border: 1px solid var(--ride-border); border-radius: 20px; background: var(--ride-card); }
+.rider-workflow .confirm-driver { padding: 20px; display: grid; gap: 16px; border: 1px solid var(--ride-border); border-radius: 20px; background: var(--ride-card); }
 .rider-workflow .confirm-driver:has(input:checked) { border-color: var(--ride-primary); background: var(--ride-tint); }
 .confirm-profile { display: flex; align-items: center; gap: 14px; }
 .confirm-profile input { margin-left: auto; }
@@ -36,3 +36,10 @@
 .stitch-confirm .ride-aside .ride-map { display: none; }
 .stitch-confirm .confirm-cta-stack { grid-template-columns: 1fr 1fr; }
 @media(max-width:575px) { .stitch-confirm .confirm-cta-stack { grid-template-columns: 1fr; } }
+
+.posted-ride-options { display:grid; gap:16px; }
+.posted-ride-option { display:grid; gap:12px; border:1px solid var(--line-2); border-radius:var(--r-lg); padding:18px; background:var(--surface); }
+.posted-ride-option h3 { font-size:14px; line-height:1.5; overflow-wrap:anywhere; }
+.driver-options-scroll { display:grid; gap:16px; max-height:900px; overflow-y:auto; overflow-x:hidden; scrollbar-gutter:stable; padding:2px 8px 2px 2px; scroll-snap-type:y proximity; scrollbar-width:thin; scrollbar-color:var(--accent) var(--surface-2); }
+.driver-options-scroll > article { scroll-snap-align:start; }
+.driver-options-scroll:focus-visible { outline:2px solid var(--accent-text); outline-offset:4px; border-radius:var(--r-lg); }

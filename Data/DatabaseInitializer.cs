@@ -59,6 +59,8 @@ public static class DatabaseInitializer
             foreach (var (table, column, type) in new[]
             {
                 ("RideBookings", "PickupAddress", "TEXT"),
+                ("RideBookings", "PostedRideId", "TEXT"),
+                ("RideBookings", "ScheduledDepartureUtc", "TEXT"),
                 ("RideBookings", "DestinationAddress", "TEXT"),
                 ("PostedRides", "OriginLatitude", "REAL"),
                 ("PostedRides", "OriginLongitude", "REAL"),
