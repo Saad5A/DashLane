@@ -2,6 +2,8 @@ namespace DashLane.Models;
 
 public class Member
 {
+    public bool IsAdmin { get; set; }
+    public bool IsSuspended { get; set; }
     public int Id { get; set; }
     public string Email { get; set; } = "";
     public string? PasswordHash { get; set; }

@@ -1,0 +1,6 @@
+@model IReadOnlyList<AdminRideRow>
+@{var cad = System.Globalization.CultureInfo.GetCultureInfo("en-CA");}
+<div class="ops-table-wrap"><table class="ops-table"><thead><tr><th>Ride ID</th><th>Route Corridor</th><th>Driver / Plate</th><th>Departure UTC</th><th>Seats</th><th>Fare CAD</th><th>Status</th><th><span class="ops-sr">Inspect</span></th></tr></thead><tbody>
+@foreach(var ride in Model) { <tr><td><span class="ops-id">@ride.Id.ToString()[..8]</span><small>@(ride.IsPosted ? "Posted listing" : "Booking")</small></td><td>@ride.Origin &rarr; @ride.Destination</td><td>@ride.Driver<small>@ride.Plate</small></td><td class="tabular-nums">@ride.Departure.ToString("MMM d, HH:mm")</td><td class="tabular-nums">@ride.Seats<small>@(ride.IsPosted ? "available" : "booked")</small></td><td class="tabular-nums">@ride.Fare.ToString("C",cad)<small>@(ride.IsPosted ? "per seat" : "total")</small></td><td><span class="ops-tag @(ride.Status == "Cancelled" ? "ops-danger" : ride.Status == "Completed" ? "ops-ok" : "")">@ride.Status</span></td><td><a class="ops-button" asp-controller="Admin" asp-action="Rides" asp-route-id="@ride.Id" asp-route-isPosted="@ride.IsPosted">Inspect</a></td></tr> }
+@if(Model.Count == 0) { <tr><td colspan="8" class="ops-empty">No rides match your filters.</td></tr> }
+</tbody></table></div>

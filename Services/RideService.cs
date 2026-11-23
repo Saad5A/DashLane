@@ -268,7 +268,7 @@ public partial class RideService(DashLaneContext db, TimeProvider clock)
                 posted.AvailableSeats < draft.Passengers || posted.DriverProfileId != draft.Confirmation.DriverId ||
                 posted.Vehicle.Tier != draft.Quote.Tier || posted.Vehicle.PassengerCapacity < draft.Passengers ||
                 (draft.RequiresWheelchairAccess && !posted.Vehicle.WheelchairAccessible) ||
-                !posted.Driver.LicenseVerified || !posted.Driver.BackgroundCheckVerified || !posted.Driver.Member.PhoneVerified ||
+                !posted.Driver.LicenseVerified || !posted.Driver.BackgroundCheckVerified || !posted.Driver.Member.PhoneVerified || posted.Driver.Member.IsSuspended || posted.Driver.VerificationStatus != "Approved" ||
                 posted.DepartureTime != draft.ScheduledUtc || FareSchedule.Money(posted.EstimatedPricePerSeat * draft.Passengers) != draft.Quote.Fare)
                 return new(null, "This listing, fare or seat availability changed. Return to Driver Match and select it again.");
             if (posted.OriginAddress != draft.Pickup.Address || posted.DestinationAddress != draft.Destination.Address ||
@@ -357,7 +357,7 @@ public partial class RideService(DashLaneContext db, TimeProvider clock)
         var maxLatitude = latitude + .1;
         var drivers = await db.DriverProfiles.AsNoTracking().Include(driver => driver.Vehicle).Include(driver => driver.Member)
             .Where(driver => driver.Availability == DriverAvailability.Available &&
-                driver.LicenseVerified && driver.BackgroundCheckVerified && driver.Member.PhoneVerified &&
+                driver.LicenseVerified && driver.BackgroundCheckVerified && driver.Member.PhoneVerified && !driver.Member.IsSuspended && driver.VerificationStatus == "Approved" &&
                 driver.Vehicle != null && driver.Latitude >= minLatitude && driver.Latitude <= maxLatitude)
             .ToListAsync(ct);
 

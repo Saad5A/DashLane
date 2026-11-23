@@ -7,6 +7,10 @@ public enum PostedRideStatus { Scheduled, Active, InProgress, Completed, Cancell
 
 public class DriverProfile
 {
+    public string VerificationStatus { get; set; } = "Pending";
+    public string? ReviewNotes { get; set; }
+    public DateTime? ReviewedUtc { get; set; }
+    public int? ReviewedByMemberId { get; set; }
     public int Id { get; set; }
     public int MemberId { get; set; }
     public Member Member { get; set; } = null!;

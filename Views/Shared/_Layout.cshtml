@@ -51,6 +51,9 @@
                 @if (User.Identity?.IsAuthenticated == true)
                 {
                     <div class="nav-account-cluster">
+                        @if(navbarMember is { IsAdmin: true, IsSuspended: false }) {
+                            <a class="nav-activity" asp-controller="Admin" asp-action="Index">Admin Portal</a>
+                        }
                         <a class="nav-activity" asp-controller="Home" asp-action="Activity" aria-current="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Home" && ViewContext.RouteData.Values["action"]?.ToString() == "Activity" ? "page" : null)">
                             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3l3 2 3-2 3 2 3-2v18l-3-2-3 2-3-2-3 2V3Z" /><path d="M9 9h6M9 13h6M9 17h3" /></svg>
                             <span>Activity</span>

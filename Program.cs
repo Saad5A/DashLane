@@ -2,6 +2,7 @@ using DashLane.Data;
 using DashLane.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.Google;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.EntityFrameworkCore;
 
 EnvFile.Load(Path.Combine(Directory.GetCurrentDirectory(), ".env"));
@@ -43,6 +44,7 @@ builder.Services.AddHttpClient("nominatim", client =>
 builder.Services.AddDbContext<DashLaneContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("DashLane")));
 builder.Services.AddScoped<MembershipService>();
+builder.Services.AddScoped<MemberCookieEvents>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<RideService>();
 builder.Services.AddMemoryCache();
@@ -78,6 +80,7 @@ var authentication = builder.Services.AddAuthentication(options =>
         options.Cookie.Name = "dashlane.auth";
         options.Cookie.HttpOnly = true;
         options.SlidingExpiration = true;
+        options.EventsType = typeof(MemberCookieEvents);
     })
     .AddCookie("External", options =>
     {

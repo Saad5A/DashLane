@@ -82,7 +82,7 @@ public class MembershipService
     public async Task<Member?> AuthenticateAsync(string email, string password)
     {
         var member = await FindByEmailAsync(email);
-        if (member == null || string.IsNullOrEmpty(member.PasswordHash))
+        if (member == null || member.IsSuspended || string.IsNullOrEmpty(member.PasswordHash))
         {
             return null;
         }

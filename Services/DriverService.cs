@@ -18,7 +18,7 @@ public class DriverService(DashLaneContext db, TimeProvider clock, IWebHostEnvir
     public async Task<DriverVerificationStatus> VerificationStatusAsync(int memberId, CancellationToken ct)
     {
         var member = await db.Members.AsNoTracking().SingleOrDefaultAsync(item => item.Id == memberId, ct);
-        if (member == null)
+        if (member == null || member.IsSuspended)
             return new(true, false, false, false, false, false, "Sign in to post a ride.");
 
         var driver = await db.DriverProfiles.AsNoTracking().Include(item => item.Vehicle)
@@ -26,7 +26,7 @@ public class DriverService(DashLaneContext db, TimeProvider clock, IWebHostEnvir
 
         var hasDocument = !string.IsNullOrWhiteSpace(member.DocumentFileName);
         var signupAccepted = string.Equals(member.DocumentCheckDecision, "accept", StringComparison.OrdinalIgnoreCase);
-        var licenseVerified = driver?.LicenseVerified == true || signupAccepted;
+        var licenseVerified = driver?.VerificationStatus == "Approved" && (driver?.LicenseVerified == true || signupAccepted);
         var backgroundChecked = driver?.BackgroundCheckVerified == true;
         // Drivers who already passed signup ID verification skip the extra license gate.
         var requiresLicense = !licenseVerified;
@@ -145,7 +145,13 @@ public class DriverService(DashLaneContext db, TimeProvider clock, IWebHostEnvir
         if (licenseUrl != null)
         {
             driver.LicenseDocumentUrl = licenseUrl;
-            driver.LicenseVerified = true;
+            driver.VerificationStatus = "Pending";
+            driver.LicenseVerified = false;
+            driver.BackgroundCheckVerified = false;
+            driver.Availability = DriverAvailability.Offline;
+            driver.ReviewedUtc = null;
+            driver.ReviewedByMemberId = null;
+            driver.ReviewNotes = "New documents submitted; awaiting manual review.";
         }
         else if (!requiresLicense)
         {

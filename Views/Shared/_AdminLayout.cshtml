@@ -1,0 +1,15 @@
+@{ var action = ViewContext.RouteData.Values["action"]?.ToString(); }
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>@ViewData["Title"] - DashLane Operations</title>
+<link rel="stylesheet" href="~/css/fonts.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/app.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+</head><body class="admin-shell">
+<aside class="ops-sidebar"><a class="ops-brand" asp-controller="Admin" asp-action="Index">@Icon.Get("car",24) DashLane <span class="ops-tag">OPS ADMIN</span></a>
+<nav aria-label="Operations navigation">
+@foreach (var item in new[] { ("Index", "Overview", "grid"), ("Verifications", "Driver Verifications", "shield"), ("Rides", "Rides & Bookings", "car"), ("Members", "Members & Safety", "user") }) {
+<a asp-controller="Admin" asp-action="@item.Item1" aria-current="@(action == item.Item1 ? "page" : null)">@Icon.Get(item.Item3,18) @item.Item2 @if(item.Item1 == "Verifications") { <span class="ops-count">@ViewData["PendingCount"]</span> }</a>
+}
+</nav><div class="ops-operator"><span class="ops-avatar">OP</span><div><strong>@User.Identity?.Name</strong><small>Operations administrator</small></div></div></aside>
+<header class="ops-toolbar"><span>Operations <span class="ops-muted">/ @ViewData["Title"]</span></span><form asp-controller="Admin" asp-action="Rides" method="get" role="search"><label class="ops-sr" for="ops-global-search">Search members, rides and plates</label><input id="ops-global-search" name="q" value="@Context.Request.Query["q"]" placeholder="Search member, ride ID, or plate…" /><button type="submit" class="ops-button">Search</button></form><a class="ops-button" asp-controller="Home" asp-action="Index">Member Dashboard @Icon.Get("arrow-right",14)</a></header>
+<main id="ops-main" class="ops-main">@if(TempData["AdminNotice"] is string notice) { <p class="ops-notice" role="status">@notice</p> }@RenderBody()</main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script><script src="~/js/admin.js" asp-append-version="true" defer></script></body></html>

@@ -83,7 +83,8 @@ public class HomeController : Controller
             .Concat(posted.Select(r => new RecentTripItemViewModel(r.Id, r.DepartureTime,
                 r.OriginAddress, r.DestinationAddress, "Driver", r.EstimatedPricePerSeat, r.Status.ToString(), true)))
             .OrderByDescending(r => r.Date).ToList();
-        return View(new ActivityViewModel(trips));
+        return View(new ActivityViewModel(trips) { Notices = await _db.MemberNotices.AsNoTracking()
+            .Where(n => n.MemberId == member.Id).OrderByDescending(n => n.CreatedUtc).Take(20).ToListAsync(ct) });
     }
 
     private async Task<IActionResult> MemberHomeAsync(Member member)

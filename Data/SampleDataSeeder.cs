@@ -71,7 +71,7 @@ public static class SampleDataSeeder
                 .SingleOrDefaultAsync(d => d.MemberId == member.Id, ct);
             if (driver == null)
             {
-                driver = new DriverProfile { Member = member, LicenseVerified = true, BackgroundCheckVerified = true,
+                driver = new DriverProfile { Member = member, LicenseVerified = true, BackgroundCheckVerified = true, VerificationStatus = "Approved",
                     LicenseNumber = $"DEMO-DRIVER-{driverIndex + 1}", LicenseExpiry = DateOnly.FromDateTime(now.AddYears(3)),
                     Availability = DriverAvailability.Available, Latitude = Stops[0].Latitude, Longitude = Stops[0].Longitude };
                 db.DriverProfiles.Add(driver);
@@ -107,6 +107,29 @@ public static class SampleDataSeeder
                     PickupInstructions = "Demo trip: meet at the public passenger pickup area. Route metrics are estimates.",
                     LuggageAllowance = "Carry-On" });
             }
+        }
+        if (!await db.Members.AnyAsync(m => m.Email == "admin@dashlane-demo.ca", ct))
+        {
+            var admin = new Member { Email = "admin@dashlane-demo.ca", FullName = "DashLane Operations", LegalName = "DashLane Operations",
+                IsAdmin = true, PhoneVerified = true, DocumentCheckDecision = "accept", CreatedAtUtc = now,
+                ProfileCompletedUtc = now, OnboardingCompletedUtc = now };
+            admin.PasswordHash = hasher.HashPassword(admin, DemoPassword);
+            db.Members.Add(admin);
+        }
+        for (var index = 0; index < 3; index++)
+        {
+            var email = $"applicant{index + 1}@dashlane-demo.ca";
+            if (await db.Members.AnyAsync(m => m.Email == email, ct)) continue;
+            var applicant = new Member { Email = email, FullName = new[] { "Jordan Patel", "Elena Martin", "Noah Chen" }[index],
+                CreatedAtUtc = now.AddMinutes(-20 * (index + 1)), PhoneVerified = true,
+                DocumentCheckDecision = "review", ProfileCompletedUtc = now, OnboardingCompletedUtc = now,
+                HomeCity = new[] { "Brampton", "Oakville", "Toronto" }[index], Bio = "Sample driver verification applicant." };
+            applicant.PasswordHash = hasher.HashPassword(applicant, DemoPassword);
+            db.DriverProfiles.Add(new DriverProfile { Member = applicant, VerificationStatus = "Pending",
+                Availability = DriverAvailability.Offline, LicenseNumber = $"SAMPLE-ONLY-{index + 1}",
+                LicenseExpiry = DateOnly.FromDateTime(now.AddYears(2)), Latitude = Stops[0].Latitude, Longitude = Stops[0].Longitude,
+                Vehicle = new Vehicle { Tier = VehicleTier.Standard, PassengerCapacity = 4, Year = 2022,
+                    Make = new[] { "Kia", "Ford", "Nissan" }[index], Model = new[] { "Forte", "Escape", "Sentra" }[index], Plate = $"REVIEW{index + 1}" } });
         }
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);

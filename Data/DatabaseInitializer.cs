@@ -10,6 +10,8 @@ public static class DatabaseInitializer
 {
     private static readonly (string Name, string Type)[] AddedColumns =
     {
+        ("IsAdmin", "INTEGER NOT NULL DEFAULT 0"),
+        ("IsSuspended", "INTEGER NOT NULL DEFAULT 0"),
         ("GoogleSubjectId", "TEXT NULL"),
         ("DocumentCheckDecision", "TEXT NULL"),
         ("DocumentCheckSummary", "TEXT NULL"),
@@ -58,6 +60,10 @@ public static class DatabaseInitializer
             await using var transaction = await connection.BeginTransactionAsync();
             foreach (var (table, column, type) in new[]
             {
+                ("DriverProfiles", "VerificationStatus", "TEXT NOT NULL DEFAULT 'Pending'"),
+                ("DriverProfiles", "ReviewNotes", "TEXT"),
+                ("DriverProfiles", "ReviewedUtc", "TEXT"),
+                ("DriverProfiles", "ReviewedByMemberId", "INTEGER"),
                 ("RideBookings", "PickupAddress", "TEXT"),
                 ("RideBookings", "PostedRideId", "TEXT"),
                 ("RideBookings", "ScheduledDepartureUtc", "TEXT"),
@@ -91,7 +97,11 @@ public static class DatabaseInitializer
                 command.Transaction = transaction;
                 command.CommandText = $"SELECT COUNT(*) FROM pragma_table_info('{table}') WHERE name = '{column}'";
                 if (Convert.ToInt64(await command.ExecuteScalarAsync()) == 0)
+                {
                     await ExecuteAsync(connection, $"ALTER TABLE \"{table}\" ADD COLUMN \"{column}\" {type}", transaction);
+                    if (table == "DriverProfiles" && column == "VerificationStatus")
+                        await ExecuteAsync(connection, "UPDATE DriverProfiles SET VerificationStatus = 'Approved' WHERE LicenseVerified = 1 AND BackgroundCheckVerified = 1", transaction);
+                }
             }
             await ExecuteAsync(connection, "DROP INDEX IF EXISTS \"IX_ReviewFeedback_RideBookingId\"", transaction);
             foreach (var statement in statements.Where(sql => !sql.StartsWith("CREATE TABLE ")))

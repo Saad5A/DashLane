@@ -10,6 +10,8 @@ public class DashLaneContext : DbContext
     }
 
     public DbSet<Member> Members => Set<Member>();
+    public DbSet<MemberNotice> MemberNotices => Set<MemberNotice>();
+    public DbSet<AdminAuditEntry> AdminAuditEntries => Set<AdminAuditEntry>();
     public DbSet<DriverProfile> DriverProfiles => Set<DriverProfile>();
     public DbSet<Vehicle> Vehicles => Set<Vehicle>();
     public DbSet<PostedRide> PostedRides => Set<PostedRide>();
