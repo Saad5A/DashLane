@@ -11,6 +11,9 @@ public static class DatabaseInitializer
     private static readonly (string Name, string Type)[] AddedColumns =
     {
         ("IsAdmin", "INTEGER NOT NULL DEFAULT 0"),
+        ("IsFlagged", "INTEGER NOT NULL DEFAULT 0"),
+        ("FlagReason", "TEXT"),
+        ("FlaggedAtUtc", "TEXT"),
         ("IsSuspended", "INTEGER NOT NULL DEFAULT 0"),
         ("GoogleSubjectId", "TEXT NULL"),
         ("DocumentCheckDecision", "TEXT NULL"),

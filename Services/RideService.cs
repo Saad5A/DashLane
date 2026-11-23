@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DashLane.Services;
 
-public partial class RideService(DashLaneContext db, TimeProvider clock)
+public partial class RideService(DashLaneContext db, TimeProvider clock, ChatModerationService moderation)
 {
     private const double DispatchRadiusKm = 10;
     private static readonly TimeSpan AcceptanceWindow = TimeSpan.FromSeconds(30);

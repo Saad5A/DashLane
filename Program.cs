@@ -47,6 +47,7 @@ builder.Services.AddScoped<MembershipService>();
 builder.Services.AddScoped<MemberCookieEvents>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<RideService>();
+builder.Services.AddSingleton<ChatModerationService>();
 builder.Services.AddMemoryCache();
 builder.Services.AddScoped<LocationRouteService>();
 builder.Services.AddScoped<LocationSearchService>();

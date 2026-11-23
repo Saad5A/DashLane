@@ -132,6 +132,35 @@ public static class SampleDataSeeder
                     Make = new[] { "Kia", "Ford", "Nissan" }[index], Model = new[] { "Forte", "Escape", "Sentra" }[index], Plate = $"REVIEW{index + 1}" } });
         }
         await db.SaveChangesAsync(ct);
+        var moderationDemoId = Guid.Parse("d45a1e00-0000-4000-8000-000000000001");
+        if (!await db.RideBookings.AnyAsync(r => r.Id == moderationDemoId, ct))
+        {
+            var rider = await db.Members.SingleAsync(m => m.Email == "maya.lin@dashlane-demo.ca", ct);
+            var posted = await db.PostedRides.Include(p => p.Driver).ThenInclude(d => d.Member)
+                .FirstOrDefaultAsync(p => p.Driver.Member.Email == "devon.brooks@dashlane-demo.ca" && p.AvailableSeats > 1 && p.DepartureTime > now, ct);
+            if (posted != null)
+            {
+                db.RideBookings.Add(new RideBooking { Id = moderationDemoId, Rider = rider, Driver = posted.Driver,
+                    PostedRideId = posted.Id, ScheduledDepartureUtc = posted.DepartureTime, Status = RideStatus.Assigned,
+                    AssignedUtc = now, RequestedUtc = now, PickupEtaUtc = posted.DepartureTime, Passengers = 1,
+                    PickupAddress = posted.OriginAddress, DestinationAddress = posted.DestinationAddress,
+                    PickupLatitude = posted.OriginLatitude!.Value, PickupLongitude = posted.OriginLongitude!.Value,
+                    DestinationLatitude = posted.DestinationLatitude!.Value, DestinationLongitude = posted.DestinationLongitude!.Value,
+                    DistanceKm = posted.DistanceKm ?? 1, DurationMin = posted.DurationMin ?? 1, Tier = posted.Vehicle?.Tier ?? VehicleTier.Standard,
+                    Fare = posted.EstimatedPricePerSeat, QuotedFare = posted.EstimatedPricePerSeat, SurgeMultiplier = 1 });
+                posted.AvailableSeats--;
+                var message = "Please book direct and pay cash outside the app. Contact me on WhatsApp.";
+                var result = new ChatModerationService().AnalyzeMessage(message);
+                db.TripMessages.AddRange(new TripMessage { RideBookingId = moderationDemoId, IsDriver = false, Text = "I will meet you at the main pickup entrance.", CreatedUtc = now.AddMinutes(-2) },
+                    new TripMessage { RideBookingId = moderationDemoId, IsDriver = false, Text = ChatModerationService.BlockedMessage, CreatedUtc = now });
+                db.ChatModerationAlerts.Add(new() { RideBookingId = moderationDemoId, PostedRideId = posted.Id, SenderMemberId = rider.Id,
+                    RiderMemberId = rider.Id, DriverMemberId = posted.Driver.MemberId, OriginalMessage = message,
+                    ViolationCategory = result.ViolationCategory, MatchedTrigger = result.MatchedTrigger, SanitizedPreview = result.SanitizedPreview, CreatedAtUtc = now });
+                foreach (var member in new[] { rider, posted.Driver.Member })
+                { member.IsFlagged = true; member.FlagReason = $"Demo off-platform circumvention attempt initiated by member #{rider.Id}. Both participants await review."; member.FlaggedAtUtc = now; }
+                await db.SaveChangesAsync(ct);
+            }
+        }
         await transaction.CommitAsync(ct);
     }
 

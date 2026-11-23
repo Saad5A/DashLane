@@ -33,7 +33,8 @@ public class AdminController(DashLaneContext db, IWebHostEnvironment environment
         var payments = await db.PaymentTransactions.AsNoTracking().Where(p => p.Status == "Completed").Select(p => p.Amount).ToListAsync();
         return View(new AdminOverviewViewModel(trips.Count(r => TimeZoneInfo.ConvertTimeFromUtc(r.Departure, timezone).Date == today && r.Status is not ("Completed" or "Cancelled")),
             queue.Count, await db.Members.CountAsync(), payments.Sum(), queue.Take(4).ToArray(), trips.Take(8).ToArray(),
-            trips.Where(r => r.IsPosted && r.Status is not ("Completed" or "Cancelled")).ToArray()));
+            trips.Where(r => r.IsPosted && r.Status is not ("Completed" or "Cancelled")).ToArray())
+        { SafetyFlags = await db.ChatModerationAlerts.CountAsync(a => !a.IsResolved), Alerts = (await ModerationAlerts()).Where(a => !a.Alert.IsResolved).Take(8).ToArray() });
     }
 
     [HttpGet]
@@ -78,7 +79,11 @@ public class AdminController(DashLaneContext db, IWebHostEnvironment environment
             .Where(r => selected.IsPosted ? r.PostedRideId == selected.Id : r.Id == selected.Id)
             .Select(r => new AdminPassenger(r.Rider.FullName, r.Passengers, r.Status.ToString())).ToListAsync();
         return View(new AdminRidesViewModel(rows, q, status, selected, passengers)
-        { MatchingMembers = string.IsNullOrWhiteSpace(q) ? [] : await db.Members.AsNoTracking().Where(m => m.FullName.Contains(q) || m.Email.Contains(q)).Take(10).ToListAsync() });
+        { MatchingMembers = string.IsNullOrWhiteSpace(q) ? [] : await db.Members.AsNoTracking().Where(m => m.FullName.Contains(q) || m.Email.Contains(q)).Take(10).ToListAsync(),
+            Alerts = selected == null ? [] : (await ModerationAlerts()).Where(a => selected.IsPosted ? a.Alert.PostedRideId == selected.Id : a.Alert.RideBookingId == selected.Id).ToArray(),
+            Transcript = selected == null ? [] : await db.TripMessages.AsNoTracking()
+                .Where(m => selected.IsPosted ? m.RideBooking.PostedRideId == selected.Id : m.RideBookingId == selected.Id)
+                .OrderBy(m => m.CreatedUtc).Select(m => new AdminChatTranscriptLine(m.IsDriver ? "Driver" : "Rider", m.Text, m.CreatedUtc)).ToListAsync() });
     }
 
     [HttpGet]
@@ -94,7 +99,7 @@ public class AdminController(DashLaneContext db, IWebHostEnvironment environment
             var driver = drivers.GetValueOrDefault(member.Id);
             if (role == "Verified Drivers" && driver?.VerificationStatus != "Approved" ||
                 role == "Pending Drivers" && driver?.VerificationStatus != "Pending" || role == "Riders Only" && driver != null ||
-                role == "Suspended" && !member.IsSuspended) continue;
+                role == "Suspended" && !member.IsSuspended || role == "Flagged" && !member.IsFlagged) continue;
             rows.Add(new(member, driver, await db.RideBookings.CountAsync(r => r.RiderId == member.Id || r.Driver != null && r.Driver.MemberId == member.Id)));
         }
         return View(new AdminMembersViewModel(rows, q, role));
@@ -103,7 +108,7 @@ public class AdminController(DashLaneContext db, IWebHostEnvironment environment
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> MemberAction(AdminMemberInput input)
     {
-        if (!ModelState.IsValid || input.Action is not ("Verify" or "Suspend" or "Reinstate")) return BadRequest("Choose an action and provide an audit reason.");
+        if (!ModelState.IsValid || input.Action is not ("Verify" or "Suspend" or "Reinstate" or "ClearFlag")) return BadRequest("Choose an action and provide an audit reason.");
         await using var transaction = await db.Database.BeginTransactionAsync();
         var member = await db.Members.SingleOrDefaultAsync(m => m.Id == input.Id);
         if (member == null) return NotFound();
@@ -116,7 +121,28 @@ public class AdminController(DashLaneContext db, IWebHostEnvironment environment
             if (driver != null) { driver.LicenseVerified = true; driver.BackgroundCheckVerified = true; driver.VerificationStatus = "Approved";
                 driver.ReviewNotes = input.Reason.Trim(); driver.ReviewedUtc = DateTime.UtcNow; driver.ReviewedByMemberId = AdminId; }
         }
-        else member.IsSuspended = input.Action == "Suspend";
+        else if(input.Action != "ClearFlag") member.IsSuspended = input.Action == "Suspend";
+        if (input.Action is "ClearFlag" or "Suspend" or "Reinstate")
+        {
+            var alerts = await db.ChatModerationAlerts.Where(a => !a.IsResolved && (a.RiderMemberId == member.Id || a.DriverMemberId == member.Id)).ToListAsync();
+            foreach (var alert in alerts)
+            {
+                alert.IsResolved = true; alert.ResolvedByAdminEmail = (await db.Members.FindAsync(AdminId))!.Email;
+                alert.ResolutionNotes = input.Action + ": " + input.Reason.Trim(); alert.ResolvedAtUtc = DateTime.UtcNow;
+            }
+            var affected = alerts.SelectMany(a => new[] { a.RiderMemberId, a.DriverMemberId }).Append(member.Id).Distinct();
+            foreach (var affectedId in affected)
+            {
+                var account = await db.Members.FindAsync(affectedId);
+                if (account == null) continue;
+                var unresolved = await db.ChatModerationAlerts.Where(a => !a.IsResolved && (a.RiderMemberId == affectedId || a.DriverMemberId == affectedId)).ToListAsync();
+                // The tracked resolution above has not been saved yet; evaluate the current entity states.
+                var remaining = unresolved.Where(a => !a.IsResolved).OrderByDescending(a => a.CreatedAtUtc).FirstOrDefault();
+                account.IsFlagged = remaining != null;
+                account.FlagReason = remaining == null ? null : $"Off-platform contact/payment alert #{remaining.Id}; initiated by member #{remaining.SenderMemberId}. Awaiting review.";
+                account.FlaggedAtUtc = remaining?.CreatedAtUtc;
+            }
+        }
         if (member.IsSuspended && driver != null)
         {
             driver.Availability = DriverAvailability.Offline;
@@ -185,12 +211,22 @@ public class AdminController(DashLaneContext db, IWebHostEnvironment environment
     {
         var posted = await db.PostedRides.AsNoTracking().Include(p => p.Driver).ThenInclude(d => d.Member).Include(p => p.Vehicle).ToListAsync();
         var bookings = await db.RideBookings.AsNoTracking().Include(r => r.Driver).ThenInclude(d => d!.Member).Include(r => r.Driver).ThenInclude(d => d!.Vehicle).ToListAsync();
+        var flagged = await db.ChatModerationAlerts.AsNoTracking().Where(a => !a.IsResolved).Select(a => new { a.RideBookingId, a.PostedRideId }).ToListAsync();
         return posted.Select(p => new AdminRideRow(p.Id, true, p.OriginAddress, p.DestinationAddress, p.Driver.Member.FullName, p.Vehicle.Plate,
                 p.DepartureTime, p.AvailableSeats, p.EstimatedPricePerSeat, p.Status.ToString(), p.OriginLatitude, p.OriginLongitude, p.DestinationLatitude, p.DestinationLongitude))
             .Concat(bookings.Select(r => new AdminRideRow(r.Id, false, r.PickupAddress ?? "Pickup", r.DestinationAddress ?? "Destination",
                 r.Driver?.Member.FullName ?? "Searching", r.Driver?.Vehicle.Plate ?? "", r.ScheduledDepartureUtc ?? r.RequestedUtc,
                 r.Passengers, r.Fare, r.Status.ToString(), r.PickupLatitude, r.PickupLongitude, r.DestinationLatitude, r.DestinationLongitude)))
+            .Select(r => r with { IsChatFlagged = flagged.Any(a => r.IsPosted ? a.PostedRideId == r.Id : a.RideBookingId == r.Id) })
             .OrderByDescending(r => r.Departure).ToList();
+    }
+    private async Task<IReadOnlyList<AdminModerationAlertViewModel>> ModerationAlerts()
+    {
+        var alerts = await db.ChatModerationAlerts.AsNoTracking().OrderByDescending(a => a.CreatedAtUtc).ToListAsync();
+        var ids = alerts.SelectMany(a => new[] { a.RiderMemberId, a.DriverMemberId, a.SenderMemberId }).Distinct().ToArray();
+        var names = await db.Members.AsNoTracking().Where(m => ids.Contains(m.Id)).ToDictionaryAsync(m => m.Id, m => m.FullName);
+        return alerts.Select(a => new AdminModerationAlertViewModel(a, names.GetValueOrDefault(a.RiderMemberId, "Unknown member"),
+            names.GetValueOrDefault(a.DriverMemberId, "Unknown member"), names.GetValueOrDefault(a.SenderMemberId, "Unknown member"))).ToArray();
     }
     private async Task CancelPosted(PostedRide posted, string reason)
     {

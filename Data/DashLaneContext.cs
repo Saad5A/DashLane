@@ -10,6 +10,7 @@ public class DashLaneContext : DbContext
     }
 
     public DbSet<Member> Members => Set<Member>();
+    public DbSet<ChatModerationAlert> ChatModerationAlerts => Set<ChatModerationAlert>();
     public DbSet<MemberNotice> MemberNotices => Set<MemberNotice>();
     public DbSet<AdminAuditEntry> AdminAuditEntries => Set<AdminAuditEntry>();
     public DbSet<DriverProfile> DriverProfiles => Set<DriverProfile>();
@@ -27,6 +28,8 @@ public class DashLaneContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<ChatModerationAlert>().HasIndex(a => new { a.RideBookingId, a.IsResolved });
+        modelBuilder.Entity<ChatModerationAlert>().Property(a => a.OriginalMessage).HasMaxLength(500);
         modelBuilder.Entity<RideBooking>().Property(r => r.PickupAddress).HasMaxLength(200);
         modelBuilder.Entity<RideBooking>().HasOne<PostedRide>().WithMany().HasForeignKey(r => r.PostedRideId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<RideBooking>().Property(r => r.DestinationAddress).HasMaxLength(200);

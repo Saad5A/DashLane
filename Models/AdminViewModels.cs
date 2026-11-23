@@ -20,18 +20,29 @@ public class AdminAuditEntry
 }
 public record AdminRideRow(Guid Id, bool IsPosted, string Origin, string Destination, string Driver,
     string Plate, DateTime Departure, int Seats, decimal Fare, string Status, double? OriginLatitude,
-    double? OriginLongitude, double? DestinationLatitude, double? DestinationLongitude);
+    double? OriginLongitude, double? DestinationLatitude, double? DestinationLongitude)
+{
+    public bool IsChatFlagged { get; init; }
+}
+public record AdminModerationAlertViewModel(ChatModerationAlert Alert, string Rider, string Driver, string Sender);
+public record AdminChatTranscriptLine(string Sender, string Text, DateTime CreatedUtc);
 public record AdminPassenger(string Name, int Seats, string Status);
 public record AdminRidesViewModel(IReadOnlyList<AdminRideRow> Rides, string? Query, string Status,
     AdminRideRow? Selected, IReadOnlyList<AdminPassenger> Passengers)
 {
     public IReadOnlyList<Member> MatchingMembers { get; init; } = [];
+    public IReadOnlyList<AdminModerationAlertViewModel> Alerts { get; init; } = [];
+    public IReadOnlyList<AdminChatTranscriptLine> Transcript { get; init; } = [];
 }
 public record AdminMemberRow(Member Member, DriverProfile? Driver, int Trips);
 public record AdminMembersViewModel(IReadOnlyList<AdminMemberRow> Members, string? Query, string Role);
 public record AdminVerificationsViewModel(IReadOnlyList<DriverProfile> Applicants, DriverProfile? Selected, string Status);
 public record AdminOverviewViewModel(int ActiveToday, int Pending, int TotalMembers, decimal GrossVolume,
-    IReadOnlyList<DriverProfile> Queue, IReadOnlyList<AdminRideRow> Trips, IReadOnlyList<AdminRideRow> Corridors);
+    IReadOnlyList<DriverProfile> Queue, IReadOnlyList<AdminRideRow> Trips, IReadOnlyList<AdminRideRow> Corridors)
+{
+    public int SafetyFlags { get; init; }
+    public IReadOnlyList<AdminModerationAlertViewModel> Alerts { get; init; } = [];
+}
 public class AdminReviewInput
 {
     public int Id { get; set; }

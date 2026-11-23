@@ -56,3 +56,5 @@
 .stitch-status .trip-driver-card .confirm-profile { border-bottom: 1px solid var(--line); padding-bottom: 20px; }
 .trip-map-label { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 @media(max-width:575px) { .stitch-status .trip-route-card { min-height: 300px; } .stitch-status .trip-route-card .ride-map { min-height: 220px; } }
+.ride-chat-warning { padding:18px 22px; margin-bottom:20px; border:1px solid var(--accent-line); border-left:4px solid var(--accent); border-radius:var(--r-lg); background:var(--accent-soft); color:var(--text); }
+.ride-chat-warning p { margin:8px 0 0; font-size:13px; line-height:1.6; }

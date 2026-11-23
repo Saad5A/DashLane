@@ -26,6 +26,9 @@
         <p class="ride-notice">Posted ride booked for <strong>@TimeZoneInfo.ConvertTimeFromUtc(departure, TimeZoneInfo.FindSystemTimeZoneById("America/Toronto")).ToString("MMM d, yyyy 'at' h:mm tt") Eastern time</strong>. Your seats are reserved. Cancellation is free until two minutes after scheduled departure.</p>
     }
     @if(TempData["RideNotice"] is string notice) { <p class="ride-notice mb-3" role="status">@notice</p> }
+    @if(Model.HasChatModerationAlert) {
+        <div class="ride-chat-warning" role="alert"><strong>Safety notice: message blocked</strong><p>Sharing personal contact details or arranging payment outside DashLane violates our chat policy. Both participants have been flagged for review; the alert records who sent the message. Continue planning your ride here without sharing contact or payment details.</p></div>
+    }
     <div class="ride-grid"><div class="ride-selector">
         <section class="ride-card ride-panel ride-hero-card trip-status-hero"><div class="ride-card-label"><span class="ride-chip ride-service-pill">@(stage==0 ? "Searching for Driver" : stage==1 ? "Driver Assigned" : stage==2 ? "En Route" : Model.Status)</span><span class="ride-help">Step 04 of 04</span></div><div class="ride-section-heading"><h2>Your journey, in motion.</h2><span class="ride-help">Updated @Model.ServerUtc.ToString("HH:mm:ss") UTC</span></div><ol class="trip-timeline" aria-label="Trip progress">
             @for(var i=0;i<stages.Length;i++) { <li class="@(i<stage ? "is-done" : "")" aria-current="@(i==stage ? "step" : null)"><span class="trip-stage-node">@if(i<stage) { @Icon.Get("check",14) } else { @(i+1) }</span><span>@stages[i]</span></li> }

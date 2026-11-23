@@ -61,7 +61,8 @@ public partial class RideService
                  demo && ride.Status == RideStatus.Requested && ride.DriverProfileId != null),
             ride.StartedUtc, ride.CompletedUtc,
             await db.FareSnapshots.AsNoTracking().SingleOrDefaultAsync(fare => fare.RideBookingId == id, ct),
-            (ride.ScheduledDepartureUtc ?? ride.AssignedUtc)?.AddMinutes(2), ride.PostedRideId, ride.ScheduledDepartureUtc);
+            (ride.ScheduledDepartureUtc ?? ride.AssignedUtc)?.AddMinutes(2), ride.PostedRideId, ride.ScheduledDepartureUtc,
+            await db.ChatModerationAlerts.AnyAsync(a => a.RideBookingId == id && !a.IsResolved, ct));
     }
 
     public Task<string?> CancelTripAsync(Guid id, int memberId, decimal expectedFee, CancellationToken ct) =>
@@ -128,8 +129,24 @@ public partial class RideService
         : ChangeTripAsync(id, memberId, ride =>
         {
             if (!CanChat(ride)) return "Chat is available from assignment until the trip ends.";
+            if (ride.Driver == null) return "Trip unavailable.";
+            var result = moderation.AnalyzeMessage(text);
+            if (result.IsFlagged)
+            {
+                var rider = db.Members.Find(ride.RiderId);
+                if (rider == null) return "Trip unavailable.";
+                var reason = $"Off-platform contact/payment attempt ({result.ViolationCategory}), initiated by member #{memberId} in ride {id}. Both participants marked for review; no automatic finding of wrongdoing.";
+                foreach (var member in new[] { rider, ride.Driver.Member })
+                {
+                    member.IsFlagged = true; member.FlagReason = reason; member.FlaggedAtUtc = clock.GetUtcNow().UtcDateTime;
+                }
+                db.ChatModerationAlerts.Add(new() { RideBookingId = id, PostedRideId = ride.PostedRideId,
+                    SenderMemberId = memberId, RiderMemberId = ride.RiderId, DriverMemberId = ride.Driver.MemberId,
+                    OriginalMessage = text.Trim(), ViolationCategory = result.ViolationCategory, MatchedTrigger = result.MatchedTrigger,
+                    SanitizedPreview = result.SanitizedPreview, CreatedAtUtc = clock.GetUtcNow().UtcDateTime });
+            }
             db.TripMessages.Add(new TripMessage { RideBookingId = id, IsDriver = ride.RiderId != memberId,
-                Text = text.Trim(), CreatedUtc = clock.GetUtcNow().UtcDateTime });
+                Text = result.IsFlagged ? ChatModerationService.BlockedMessage : text.Trim(), CreatedUtc = clock.GetUtcNow().UtcDateTime });
             return null;
         }, ct);
 

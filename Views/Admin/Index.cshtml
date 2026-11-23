@@ -1,12 +1,14 @@
 @model AdminOverviewViewModel
 @{ Layout = "_AdminLayout"; ViewData["Title"] = "Dispatch Deck"; var cad = System.Globalization.CultureInfo.GetCultureInfo("en-CA"); }
 <header class="ops-heading"><div><span class="ops-tag">OPERATIONS OVERVIEW</span><h1>Operations Command Center</h1><p>Member safety, verification decisions, and corridor activity across DashLane.</p></div><a class="ops-button ops-primary" asp-action="Verifications">Review verification queue @Icon.Get("arrow-right",16)</a></header>
-<section class="ops-kpis" aria-label="Operations metrics">
+<section class="ops-kpis ops-safety-kpis" aria-label="Operations metrics">
 <article class="ops-card"><span class="ops-label">Active Rides Today</span><strong class="ops-metric">@Model.ActiveToday</strong><small>Posted rides and bookings · Eastern calendar day</small></article>
 <article class="ops-card"><span class="ops-label">Pending Driver Approvals</span><strong class="ops-metric">@Model.Pending</strong><small>Awaiting manual review</small></article>
 <article class="ops-card"><span class="ops-label">Total Registered Members</span><strong class="ops-metric">@Model.TotalMembers</strong><small>Rider, driver and administrator accounts</small></article>
 <article class="ops-card"><span class="ops-label">Gross Corridor Volume</span><strong class="ops-metric">@Model.GrossVolume.ToString("C",cad)</strong><small>Recorded completed test payments · all time</small></article>
+<article class="ops-card"><span class="ops-label">Safety &amp; Chat Flags</span><strong class="ops-metric">@Model.SafetyFlags</strong><small>Unresolved alerts; both accounts marked for review</small></article>
 </section>
+<section class="ops-card"><div class="ops-section-title"><h2>Off-Platform Circumvention Alerts</h2><a asp-action="Members" asp-route-role="Flagged">View flagged accounts &rarr;</a></div>@if(Model.Alerts.Count == 0) { <p class="ops-empty">No unresolved chat alerts.</p> }<partial name="_ModerationAlerts" model="Model.Alerts" /></section>
 <div class="ops-overview-grid"><section class="ops-card"><div class="ops-section-title"><div><h2>Urgent Verification Queue</h2><p>Licence and vehicle inspection workspace</p></div><a asp-action="Verifications">View all (@Model.Pending) &rarr;</a></div>
 @if(Model.Queue.Count == 0) { <p class="ops-empty">The review queue is clear.</p> }
 @foreach(var driver in Model.Queue) { <article class="ops-queue-item"><span class="ops-avatar">@driver.Member.FullName.FirstOrDefault()</span><div><strong>@driver.Member.FullName</strong><p>@driver.Vehicle?.Year @driver.Vehicle?.Make @driver.Vehicle?.Model <span class="ops-tag">@driver.Vehicle?.Plate</span></p><small>Submitted @driver.Member.CreatedAtUtc.ToString("MMM d, HH:mm") UTC</small></div><a class="ops-button ops-primary" asp-action="Verifications" asp-route-id="@driver.Id">Review</a></article> }
