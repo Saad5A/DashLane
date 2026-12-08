@@ -93,6 +93,7 @@
                 <h2>Trip status</h2>
                 <p id="trip-status-label">@(Model.ActiveBooking?.Status.ToString() ?? "—") · @(Model.ActiveBooking?.RiderName)</p>
                 <p class="post-lede" id="trip-pickup">@(Model.ActiveBooking?.PickupLabel)</p>
+                <button type="button" class="post-add-stop" id="trip-chat-link" data-open-chat="@(Model.ActiveBooking?.BookingId)">@Icon.Get("message", 16) Message rider</button>
                 <div class="trip-steps">
                     <button type="button" class="trip-step" data-advance="Arrived">Mark Arrived</button>
                     <button type="button" class="trip-step" data-advance="Start">Start Trip</button>

@@ -8,6 +8,7 @@
 }
 
 <div class="auth">
+  <div class="auth-split signin-split">
     <div class="auth-box">
         <div class="auth-head rise">
             @Icon.Logo(44)
@@ -83,4 +84,43 @@
 
         <p class="auth-foot rise rise-2">@T("New to DashLane?") <a class="link" href="@Url.Action("SignUp", "Home")">@T("Create an account")</a></p>
     </div>
+
+    <aside class="signin-aside rise rise-2" aria-hidden="true">
+        <div class="signin-map">
+            <svg viewBox="0 0 480 300" preserveAspectRatio="xMidYMid slice">
+                <rect width="480" height="300" fill="#f1efe9" />
+                <path d="M300 300 C 330 230, 400 200, 480 190 L480 300Z" fill="#cfe3ee" />
+                <path d="M0 300 C 150 260, 260 250, 320 200 S 420 140, 480 150 L480 300Z" fill="#d8e9f2" />
+                <g stroke="#e3dfd5" stroke-width="10" fill="none" stroke-linecap="round">
+                    <path d="M-10 80 L490 40" /><path d="M120 -10 L150 310" /><path d="M-10 190 L300 150" /><path d="M330 -10 L300 200" />
+                </g>
+                <g stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round">
+                    <path d="M-10 80 L490 40" /><path d="M120 -10 L150 310" /><path d="M-10 190 L300 150" /><path d="M330 -10 L300 200" />
+                    <path d="M40 -10 L60 310" /><path d="M230 -10 L240 170" /><path d="M-10 130 L490 100" /><path d="M400 -10 L380 170" />
+                </g>
+                <path class="signin-route-casing" d="M64 150 C 96 146, 122 128, 136 110 S 168 78, 214 84 S 286 88, 318 64 S 372 36, 410 40" />
+                <path class="signin-route" d="M64 150 C 96 146, 122 128, 136 110 S 168 78, 214 84 S 286 88, 318 64 S 372 36, 410 40" />
+                <circle cx="64" cy="150" r="9" fill="#121110" stroke="#fff" stroke-width="3" />
+                <circle cx="410" cy="40" r="9" fill="#ffbd21" stroke="#fff" stroke-width="3" />
+            </svg>
+            <div class="signin-trip">
+                <div class="signin-trip-row">
+                    <span class="signin-stop"><i></i>Oakville</span>
+                    <span class="signin-arrow">@Icon.Get("arrow-right", 14)</span>
+                    <span class="signin-stop is-dest"><i></i>Union Station</span>
+                </div>
+                <div class="signin-trip-meta">
+                    <span>38 km · 41 min</span>
+                    <strong>$64.20</strong>
+                </div>
+                <div class="signin-trip-lock">@Icon.Get("lock", 12) @T("Upfront fare, locked at booking")</div>
+            </div>
+        </div>
+        <ul class="signin-points">
+            <li>@Icon.Get("shield", 16)<span>@T("Every member is phone- and ID-verified")</span></li>
+            <li>@Icon.Get("coins", 16)<span>@T("Fares are calculated upfront — no surprises")</span></li>
+            <li>@Icon.Get("languages", 16)<span>@T("Bilingual, coast to coast")</span></li>
+        </ul>
+    </aside>
+  </div>
 </div>

@@ -27,8 +27,8 @@
         if (!map) return;
         if (pins[side]) { map.removeLayer(pins[side]); delete pins[side]; }
         if (value) {
-            pins[side] = L.marker([value.latitude, value.longitude], { draggable: true,
-                icon: L.divIcon({ className: 'location-pin', html: side === 'origin' ? 'A' : 'B', iconSize: [30, 30], iconAnchor: [15, 30] }) }).addTo(map);
+            pins[side] = L.marker([value.latitude, value.longitude], { draggable: true, zIndexOffset: 1000,
+                icon: L.divIcon({ className: 'location-pin location-pin--' + side, html: '<span>' + (side === 'origin' ? 'A' : 'B') + '</span>', iconSize: [30, 38], iconAnchor: [15, 36] }) }).addTo(map);
             pins[side].on('dragend', event => { const p = event.target.getLatLng(); reverse(side, p.lat, p.lng); });
         }
     }
@@ -201,7 +201,15 @@
             const result = await response.json(); if (current !== version) return;
             if (!response.ok) throw Error(result.message || 'Check addresses, coordinates and passenger capacity.');
             route = result; render();
-            if (map) { line = L.polyline(route.points.map(p => [p.latitude, p.longitude]), { color: '#a85b00', weight: 5 }).addTo(map); map.fitBounds(line.getBounds(), { padding: [35, 35], maxZoom: 15 }); }
+            if (map) {
+                const points = route.points.map(p => [p.latitude, p.longitude]);
+                const style = route.estimated ? { dashArray: '2 10' } : {};
+                line = L.featureGroup([
+                    L.polyline(points, { color: '#ffffff', weight: 9, opacity: .95, lineCap: 'round', lineJoin: 'round', interactive: false }),
+                    L.polyline(points, { color: '#1f1500', weight: 5, opacity: .9, lineCap: 'round', lineJoin: 'round', interactive: false, ...style })
+                ]).addTo(map);
+                map.fitBounds(line.getBounds(), { padding: [40, 40], maxZoom: 15 });
+            }
         } catch (error) { if (current === version && error.name !== 'AbortError') { render(); status.textContent = error.message || 'Route preview unavailable. Try again.'; } }
     }
     form.addEventListener('change', event => {

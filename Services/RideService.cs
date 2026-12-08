@@ -30,8 +30,7 @@ public partial class RideService(DashLaneContext db, TimeProvider clock)
             .Select(ride => new { ride.PickupLatitude, ride.PickupLongitude }).ToListAsync(ct);
         var demand = pickups.Count(pickup =>
             DistanceKm(latitude, longitude, pickup.PickupLatitude, pickup.PickupLongitude) <= DispatchRadiusKm);
-        var ratio = drivers.Count == 0 ? (demand > 0 ? 2m : 0m) : (decimal)demand / drivers.Count;
-        var surge = ratio <= 1.5m ? 1m : Math.Round(Math.Clamp(ratio, 1.25m, 2m), 2);
+        var surge = FareSchedule.Surge(demand, drivers.Count);
 
         var promotion = await FindPromotionAsync(promoCode, ct);
         var rates = await db.FareRates.AsNoTracking().OrderBy(rate => rate.Tier).ToListAsync(ct);

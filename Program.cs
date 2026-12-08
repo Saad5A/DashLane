@@ -48,10 +48,12 @@ builder.Services.AddScoped<RideService>();
 builder.Services.AddMemoryCache();
 builder.Services.AddScoped<LocationRouteService>();
 builder.Services.AddScoped<LocationSearchService>();
-builder.Services.AddHttpClient("routing", client => client.Timeout = TimeSpan.FromSeconds(6));
-builder.Services.AddMemoryCache();
-builder.Services.AddScoped<LocationRouteService>();
-builder.Services.AddHttpClient("routing", client => client.Timeout = TimeSpan.FromSeconds(6));
+// The public OSRM server answers 403 to requests without a User-Agent.
+builder.Services.AddHttpClient("routing", client =>
+{
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("DashLane/1.0 (local ride-sharing app)");
+    client.Timeout = TimeSpan.FromSeconds(8);
+});
 builder.Services.AddScoped<DriverService>();
 builder.Services.AddHostedService<DispatchExpiryWorker>();
 builder.Services.AddScoped<OtpSender>();
@@ -101,8 +103,18 @@ if (googleOptions.IsConfigured)
 }
 
 builder.Services.AddControllersWithViews();
+builder.Services.AddSignalR(options => options.MaximumReceiveMessageSize = 8 * 1024);
+builder.Services.AddSingleton<DashLane.Hubs.TripChatPublisher>();
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.Providers.Add<Microsoft.AspNetCore.ResponseCompression.BrotliCompressionProvider>();
+    options.Providers.Add<Microsoft.AspNetCore.ResponseCompression.GzipCompressionProvider>();
+    options.MimeTypes = Microsoft.AspNetCore.ResponseCompression.ResponseCompressionDefaults.MimeTypes.Concat(["image/svg+xml"]);
+});
 
 var app = builder.Build();
+app.UseResponseCompression();
 
 if (!app.Environment.IsDevelopment())
 {
@@ -115,7 +127,18 @@ if (!app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 }
 
-app.UseStaticFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = context =>
+    {
+        // asp-append-version adds ?v=<hash>, so fingerprinted URLs can be cached for a year.
+        var cache = context.Context.Request.Path.StartsWithSegments("/uploads") ? "private, no-store"
+            : context.Context.Request.Query.ContainsKey("v") || context.File.Name.EndsWith(".woff2")
+                ? "public, max-age=31536000, immutable"
+                : "public, max-age=3600";
+        context.Context.Response.Headers.CacheControl = cache;
+    }
+});
 
 app.UseRouting();
 app.UseRequestLocalization();
@@ -126,6 +149,7 @@ app.UseAuthorization();
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");
+app.MapHub<DashLane.Hubs.TripChatHub>("/hubs/trip-chat");
 
 using (var scope = app.Services.CreateScope())
 {

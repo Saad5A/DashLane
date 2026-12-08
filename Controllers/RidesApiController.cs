@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using DashLane.Hubs;
 using DashLane.Models;
 using DashLane.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -11,8 +12,17 @@ namespace DashLane.Controllers;
 [Authorize]
 [Route("api/rides")]
 public class RidesApiController(RideService rides, MembershipService membership, ITempDataDictionaryFactory tempData,
-    IWebHostEnvironment environment) : ControllerBase
+    IWebHostEnvironment environment, TripChatPublisher chatPublisher, LocationRouteService locations) : ControllerBase
 {
+    [HttpGet("{id:guid}/messages")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Messages(Guid id, CancellationToken ct)
+    {
+        if (!TryMemberId(out var memberId)) return Unauthorized();
+        var thread = await rides.ChatThreadAsync(id, memberId, ct);
+        return thread == null ? NotFound() : Ok(thread);
+    }
+
     [HttpGet("{id:guid}/status")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> Status(Guid id, CancellationToken ct)
@@ -31,8 +41,35 @@ public class RidesApiController(RideService rides, MembershipService membership,
         TripAction(memberId => rides.AdvanceTripAsync(id, memberId, input.ExpectedStatus, environment.IsDevelopment(), ct));
 
     [HttpPost("{id:guid}/chat"), ValidateAntiForgeryToken]
-    public Task<IActionResult> Chat(Guid id, TripTextInput input, CancellationToken ct) =>
-        TripAction(memberId => rides.ChatAsync(id, memberId, input.Text, ct));
+    public async Task<IActionResult> Chat(Guid id, TripTextInput input, CancellationToken ct)
+    {
+        if (!TryMemberId(out var memberId)) return Unauthorized();
+        var (error, delivery) = await rides.SendChatAsync(id, memberId, input.Text, ct);
+        if (error == "Trip unavailable.") return NotFound();
+        if (error != null || delivery == null) return Conflict(new { message = error });
+        await chatPublisher.PublishAsync(id, delivery, ct);
+        return Ok(delivery.Message);
+    }
+
+    [HttpGet("inbox")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Inbox(CancellationToken ct) =>
+        TryMemberId(out var memberId) ? Ok(await rides.ChatInboxAsync(memberId, ct)) : Unauthorized();
+
+    /// <summary>Road geometry between a trip's pickup and destination, for the live trip map.</summary>
+    [HttpGet("{id:guid}/route")]
+    public async Task<IActionResult> Route(Guid id, CancellationToken ct)
+    {
+        if (!TryMemberId(out var memberId)) return Unauthorized();
+        var trip = await rides.TripAsync(id, memberId, false, ct);
+        if (trip == null) return NotFound();
+        var result = await locations.ResolveAsync(new LocationRouteInput
+        {
+            OriginAddress = "Pickup", OriginLatitude = trip.Pickup.Latitude, OriginLongitude = trip.Pickup.Longitude,
+            DestinationAddress = "Destination", DestinationLatitude = trip.Destination.Latitude, DestinationLongitude = trip.Destination.Longitude
+        }, null, null, null, ct);
+        return Ok(new { result.Route.Points, result.Route.DistanceKm, result.Route.DurationMin, result.Estimated });
+    }
 
     [HttpPost("{id:guid}/location"), ValidateAntiForgeryToken]
     public Task<IActionResult> LocationUpdate(Guid id, TripLocationInput input, CancellationToken ct) =>

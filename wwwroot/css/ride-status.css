@@ -56,3 +56,15 @@
 .stitch-status .trip-driver-card .confirm-profile { border-bottom: 1px solid var(--line); padding-bottom: 20px; }
 .trip-map-label { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 @media(max-width:575px) { .stitch-status .trip-route-card { min-height: 300px; } .stitch-status .trip-route-card .ride-map { min-height: 220px; } }
+
+/* The real map follows the trip summary. */
+.stitch-status .trip-status-hero { order: -3; }
+.stitch-status .trip-route-card { min-height: 0; display: grid; gap: 14px; }
+.trip-live-map { height: 380px; border-radius: 16px; overflow: hidden; border: 1px solid var(--line-2); background: #f2efe9; }
+.trip-map-meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.trip-map-meta div { padding: 10px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); }
+.trip-map-meta dt { font-size: 11.5px; font-weight: 400; color: var(--text-3); }
+.trip-map-meta dd { margin: 2px 0 0; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+@media (max-width: 575px) { .trip-live-map { height: 280px; } .trip-map-meta { grid-template-columns: 1fr 1fr; } }
+.trip-message-btn { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; padding: 11px 18px; border: 0; border-radius: 999px; background: var(--text); color: #fff; font-weight: 500; cursor: pointer; transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+.trip-message-btn:active { transform: scale(.97); }

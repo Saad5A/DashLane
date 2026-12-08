@@ -38,7 +38,10 @@
                     const route = data.routes.find(route => route.pickupId === from.id && route.destinationId === to.id);
                     if (route) points.push(...route.points.map(point => [point.latitude, point.longitude]));
                 }
-                if (points.length) L.polyline(points, { color: "#a85b00", weight: 5 }).addTo(overlay);
+                if (points.length) {
+                    L.polyline(points, { color: "#ffffff", weight: 9, opacity: .95, lineCap: "round", lineJoin: "round", interactive: false }).addTo(overlay);
+                    L.polyline(points, { color: "#1f1500", weight: 5, opacity: .9, lineCap: "round", lineJoin: "round", interactive: false }).addTo(overlay);
+                }
                 waypoints.forEach((place, index) => {
                     const label = place.id === originId && index === 0 ? "A" :
                         place.id === destinationId && index === waypoints.length - 1 ? "B" : String(index);

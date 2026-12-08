@@ -27,7 +27,7 @@
     <header>
         <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
             <div class="container-fluid">
-                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">DashLane</a>
+                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">@Icon.Logo(26)<span>DashLane</span></a>
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
                         aria-expanded="false" aria-label="Toggle navigation">
                     <span class="navbar-toggler-icon"></span>
@@ -51,6 +51,12 @@
                 @if (User.Identity?.IsAuthenticated == true)
                 {
                     <div class="nav-account-cluster">
+                        <div class="nav-inbox">
+                            <button type="button" class="nav-inbox-btn" data-messenger-toggle aria-expanded="false" aria-controls="dl-messenger" aria-label="Messages">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" /></svg>
+                                <span class="nav-inbox-badge" data-messenger-badge data-visible="false">0</span>
+                            </button>
+                        </div>
                         <a class="nav-activity" asp-controller="Home" asp-action="Activity" aria-current="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Home" && ViewContext.RouteData.Values["action"]?.ToString() == "Activity" ? "page" : null)">
                             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3l3 2 3-2 3 2 3-2v18l-3-2-3 2-3-2-3 2V3Z" /><path d="M9 9h6M9 13h6M9 17h3" /></svg>
                             <span>Activity</span>
@@ -68,13 +74,63 @@
     </div>
 
     <footer class="border-top footer text-muted">
-        <div class="container">
-            &copy; 2026 - DashLane - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+        <div class="container site-footer">
+            <span class="site-footer-brand">@Icon.Logo(16) &copy; @DateTime.UtcNow.Year DashLane Mobility</span>
+            <nav class="site-footer-nav" aria-label="Footer">
+                <a asp-controller="Home" asp-action="Terms">Terms</a>
+                <a asp-controller="Home" asp-action="Privacy">Privacy</a>
+                <a asp-controller="Home" asp-action="CommunityStandards">Standards</a>
+                <a asp-controller="Home" asp-action="Help">Help</a>
+            </nav>
         </div>
     </footer>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <div class="dl-toasts" data-toasts aria-live="polite"></div>
+        <div class="dl-messenger" id="dl-messenger" data-messenger data-open="false" data-view="list" data-hub="@Url.Content("~/hubs/trip-chat")">
+            @Html.AntiForgeryToken()
+            <div class="dl-messenger-backdrop" data-messenger-close></div>
+            <aside class="dl-drawer" role="dialog" aria-modal="true" aria-labelledby="dl-drawer-title" tabindex="-1">
+                <div class="dl-drawer-track">
+                    <section class="dl-pane" data-pane="list">
+                        <header class="dl-drawer-head">
+                            <div><h2 id="dl-drawer-title">Messages</h2><small>Your active trip chats</small></div>
+                            <button type="button" class="dl-icon-btn" data-messenger-close aria-label="Close messages">@Icon.Get("plus", 18, "dl-close-icon")</button>
+                        </header>
+                        <ul class="dl-inbox" data-messenger-list></ul>
+                        <div class="dl-alerts" data-messenger-alerts hidden>
+                            <span>Get alerts even when DashLane is in the background.</span>
+                            <button type="button">Turn on</button>
+                        </div>
+                    </section>
+                    <section class="dl-pane dl-chat" data-pane="chat" aria-live="polite">
+                        <header class="dl-chat-head">
+                            <button type="button" class="dl-icon-btn" data-messenger-back aria-label="Back to all messages">@Icon.Get("arrow-left", 18)</button>
+                            <span class="inbox-avatar" data-chat-avatar aria-hidden="true">?</span>
+                            <div class="dl-chat-who"><strong data-chat-name>Conversation</strong><small><span class="chat-dot" data-chat-dot></span><span data-chat-status>Connecting…</span></small></div>
+                            <a class="dl-icon-btn" data-chat-trip-link href="#" aria-label="View trip">@Icon.Get("route", 17)</a>
+                            <button type="button" class="dl-icon-btn" data-messenger-close aria-label="Close messages">@Icon.Get("plus", 18, "dl-close-icon")</button>
+                        </header>
+                        <ol class="chat-log" data-chat-log aria-label="Messages"></ol>
+                        <p class="chat-typing" data-chat-typing hidden><span></span><span></span><span></span> <em data-chat-typing-text></em></p>
+                        <div class="chat-quick" data-chat-quick></div>
+                        <form class="chat-compose" data-chat-form>
+                            <label class="visually-hidden" for="dl-chat-input">Message</label>
+                            <textarea id="dl-chat-input" rows="1" maxlength="500" placeholder="Message…" data-chat-input></textarea>
+                            <button type="submit" class="chat-send" aria-label="Send message" disabled>@Icon.Get("arrow-right", 18)</button>
+                        </form>
+                        <p class="chat-closed" data-chat-closed hidden>This chat is closed because the trip has ended.</p>
+                        <p class="chat-error" data-chat-error role="alert" hidden></p>
+                    </section>
+                </div>
+            </aside>
+        </div>
+        <script src="~/lib/signalr/signalr.min.js" asp-append-version="true"></script>
+        <script src="~/js/messenger.js" asp-append-version="true"></script>
+    }
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

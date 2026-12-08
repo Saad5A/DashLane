@@ -6,8 +6,21 @@ using Microsoft.Extensions.Caching.Memory;
 namespace DashLane.Services;
 
 /// <summary>Never trusts client distance or duration. OSRM failure uses a server-side estimate.</summary>
-public class LocationRouteService(IHttpClientFactory clients, IMemoryCache cache)
+public class LocationRouteService(IHttpClientFactory clients, IMemoryCache cache, IHostEnvironment environment)
 {
+    /// <summary>
+    /// The public OSRM server only offers TLS 1.3, which .NET 8 cannot negotiate on macOS.
+    /// Local development retries over plain HTTP; production hosts (Linux/Windows) keep HTTPS.
+    /// </summary>
+    private async Task<HttpResponseMessage> GetRouteAsync(string query, CancellationToken ct)
+    {
+        var client = clients.CreateClient("routing");
+        try { return await client.GetAsync("https://router.project-osrm.org" + query, ct); }
+        catch (HttpRequestException ex) when (environment.IsDevelopment() &&
+            ex.InnerException is System.Security.Authentication.AuthenticationException)
+        { return await client.GetAsync("http://router.project-osrm.org" + query, ct); }
+    }
+
     public static RidePlace Resolve(string? id, string? address, double? latitude, double? longitude)
     {
         var hub = RideRouteCatalog.View.Places.FirstOrDefault(p => p.Id == id);
@@ -43,13 +56,14 @@ public class LocationRouteService(IHttpClientFactory clients, IMemoryCache cache
         for (var i = 1; i < points.Count; i++) km += RideService.DistanceKm(points[i-1].Latitude, points[i-1].Longitude, points[i].Latitude, points[i].Longitude);
         if (km > 8000) throw new ArgumentException("This route exceeds the supported trip distance.");
         var distance = Math.Max(.01m, Math.Round((decimal)(km * 1.25), 2));
-        var duration = Math.Max(1m, Math.Round(distance / 40m * 60m, 1));
+        // Average speed rises from ~30 km/h on city trips to ~80 km/h once highways dominate.
+        var speed = Math.Clamp(30m + distance * .8m, 30m, 80m);
+        var duration = Math.Max(1m, Math.Round(distance / speed * 60m, 1));
         var geometry = points.ToArray();
         var estimated = true;
         try
         {
-            using var response = await clients.CreateClient("routing").GetAsync(
-                "https://router.project-osrm.org/route/v1/driving/" + key[5..] + "?overview=full&geometries=geojson", ct);
+            using var response = await GetRouteAsync("/route/v1/driving/" + key[5..] + "?overview=full&geometries=geojson", ct);
             response.EnsureSuccessStatusCode();
             using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
             var route = json.RootElement.GetProperty("routes")[0];

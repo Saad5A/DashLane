@@ -122,16 +122,75 @@ public partial class RideService
             return null;
         }, ct);
 
-    public Task<string?> ChatAsync(Guid id, int memberId, string text, CancellationToken ct) =>
-        string.IsNullOrWhiteSpace(text) || text.Trim().Length > 500
-        ? Task.FromResult<string?>("Enter a message of 1 to 500 characters.")
-        : ChangeTripAsync(id, memberId, ride =>
+    public async Task<(string? Error, TripChatDelivery? Delivery)> SendChatAsync(Guid id, int memberId, string text,
+        CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(text) || text.Trim().Length > 500)
+            return ("Enter a message of 1 to 500 characters.", null);
+        TripMessage? saved = null;
+        RideBooking? trip = null;
+        var error = await ChangeTripAsync(id, memberId, ride =>
         {
             if (!CanChat(ride)) return "Chat is available from assignment until the trip ends.";
-            db.TripMessages.Add(new TripMessage { RideBookingId = id, IsDriver = ride.RiderId != memberId,
-                Text = text.Trim(), CreatedUtc = clock.GetUtcNow().UtcDateTime });
+            trip = ride;
+            saved = new TripMessage { RideBookingId = id, IsDriver = ride.RiderId != memberId,
+                Text = text.Trim(), CreatedUtc = clock.GetUtcNow().UtcDateTime };
+            db.TripMessages.Add(saved);
             return null;
         }, ct);
+        if (error != null || saved == null || trip?.Driver == null) return (error ?? "Message not sent.", null);
+        var senderName = saved.IsDriver
+            ? trip.Driver.Member.PublicName
+            : FirstName(await db.Members.AsNoTracking().Where(member => member.Id == trip.RiderId)
+                .Select(member => member.FullName).SingleOrDefaultAsync(ct)) ?? "Your rider";
+        var recipientId = saved.IsDriver ? trip.RiderId : trip.Driver.MemberId;
+        return (null, new TripChatDelivery(ToChatMessage(saved), recipientId, senderName));
+    }
+
+    /// <summary>Latest message per active trip, so the header can show unread chats on any page.</summary>
+    public async Task<IReadOnlyList<TripChatInboxItem>> ChatInboxAsync(int memberId, CancellationToken ct)
+    {
+        var trips = await ParticipantTrips(memberId).AsNoTracking()
+            .Where(ride => ride.Status == RideStatus.Assigned || ride.Status == RideStatus.Arrived || ride.Status == RideStatus.InProgress)
+            .OrderByDescending(ride => ride.RequestedUtc).Take(10).ToListAsync(ct);
+        var items = new List<TripChatInboxItem>();
+        foreach (var ride in trips)
+        {
+            var isDriver = ride.RiderId != memberId;
+            var last = await db.TripMessages.AsNoTracking().Where(message => message.RideBookingId == ride.Id)
+                .OrderByDescending(message => message.Id).FirstOrDefaultAsync(ct);
+            var other = isDriver
+                ? FirstName(await db.Members.AsNoTracking().Where(member => member.Id == ride.RiderId)
+                    .Select(member => member.FullName).SingleOrDefaultAsync(ct)) ?? "Your rider"
+                : ride.Driver?.Member.PublicName ?? "Your driver";
+            items.Add(new TripChatInboxItem(ride.Id, other, isDriver, last == null ? null : ToChatMessage(last)));
+        }
+        return items;
+    }
+
+    /// <summary>Conversation for a trip participant, or null when the member is not on this trip.</summary>
+    public async Task<TripChatThread?> ChatThreadAsync(Guid id, int memberId, CancellationToken ct)
+    {
+        var ride = await ParticipantTrips(memberId).AsNoTracking().SingleOrDefaultAsync(ride => ride.Id == id, ct);
+        if (ride == null) return null;
+        var isDriver = ride.RiderId != memberId;
+        var rider = await db.Members.AsNoTracking().Where(member => member.Id == ride.RiderId)
+            .Select(member => member.FullName).SingleOrDefaultAsync(ct);
+        var driverName = ride.AssignedUtc == null ? null : ride.Driver?.Member.PublicName;
+        var messages = await db.TripMessages.AsNoTracking().Where(message => message.RideBookingId == id)
+            .OrderByDescending(message => message.Id).Take(200).ToListAsync(ct);
+        var lines = messages.AsEnumerable().Reverse().Select(ToChatMessage).ToList();
+        if (ride.AssignedUtc != null && !string.IsNullOrWhiteSpace(ride.DriverNote))
+            lines.Insert(0, new TripChatMessage(0, false, ride.DriverNote, ride.RequestedUtc));
+        var otherName = isDriver ? FirstName(rider) : driverName;
+        return new TripChatThread(id, isDriver, otherName ?? (isDriver ? "Your rider" : "Your driver"), CanChat(ride), lines);
+    }
+
+    private static TripChatMessage ToChatMessage(TripMessage message) =>
+        new(message.Id, message.IsDriver, message.Text, DateTime.SpecifyKind(message.CreatedUtc, DateTimeKind.Utc));
+
+    private static string? FirstName(string? fullName) =>
+        fullName?.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
 
     public Task<string?> UpdateTripLocationAsync(Guid id, int memberId, TripLocationInput input, CancellationToken ct) =>
         input.Latitude is not >= -90 or not <= 90 || input.Longitude is not >= -180 or not <= 180

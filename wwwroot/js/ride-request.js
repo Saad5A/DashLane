@@ -69,9 +69,12 @@
             pins.clearLayers();
             if (route) {
                 const points = route.points.map(p => [p.latitude, p.longitude]);
-                line = L.polyline(points, { color: '#a85b00', weight: 5 }).addTo(map);
+                line = L.featureGroup([
+                    L.polyline(points, { color: '#ffffff', weight: 9, opacity: .95, lineCap: 'round', lineJoin: 'round', interactive: false }),
+                    L.polyline(points, { color: '#1f1500', weight: 5, opacity: .9, lineCap: 'round', lineJoin: 'round', interactive: false })
+                ]).addTo(map);
                 [points[0], points[points.length - 1]].forEach((point, index) =>
-                    L.marker(point, { icon: L.divIcon({ className: 'request-route-pin', html: index ? 'B' : 'A', iconSize: [28, 28], iconAnchor: [14, 14] }) }).addTo(pins));
+                    L.marker(point, { zIndexOffset: 1000, icon: L.divIcon({ className: 'location-pin location-pin--' + (index ? 'destination' : 'origin'), html: '<span>' + (index ? 'B' : 'A') + '</span>', iconSize: [30, 38], iconAnchor: [15, 36] }) }).addTo(pins));
                 map.fitBounds(line.getBounds(), { padding: [32, 32], maxZoom: 13, animate: true });
             }
         }

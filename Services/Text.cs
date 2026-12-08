@@ -34,7 +34,9 @@ public static class Text
             return;
         }
 
-        _french = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(path)) ?? new();
+        var json = File.ReadAllText(path);
+        if (string.IsNullOrWhiteSpace(json)) return;
+        _french = JsonSerializer.Deserialize<Dictionary<string, string>>(json) ?? new();
     }
 
     public static string Culture => CultureInfo.CurrentUICulture.Name;

@@ -15,6 +15,16 @@ public class LocationsController(LocationRouteService locations, RideService rid
             (latitude == null && (string.IsNullOrWhiteSpace(query) || query.Length > 200))) return BadRequest();
         return Ok(await search.SearchAsync(query, latitude, longitude, fallback, ct));
     }
+    /// <summary>Road geometry between two catalogue hubs (cached), for the home page route map.</summary>
+    [HttpGet("hub-route")]
+    [ResponseCache(Duration = 3600, Location = ResponseCacheLocation.Any)]
+    public async Task<IActionResult> HubRoute(string from, string to, CancellationToken ct)
+    {
+        if (RideRouteCatalog.Find(from, to) == null) return NotFound();
+        var result = await locations.ResolveAsync(new LocationRouteInput(), from, to, null, ct);
+        return Ok(new { result.Route.Points, result.Route.DistanceKm, result.Route.DurationMin, result.Estimated });
+    }
+
     [HttpPost("preview")]
     public async Task<IActionResult> Preview(LocationPreviewInput input, CancellationToken ct)
     {

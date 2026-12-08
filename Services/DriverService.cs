@@ -196,7 +196,7 @@ public class DriverService(DashLaneContext db, TimeProvider clock, IWebHostEnvir
                 $"This tier supports up to {rate.Capacity} seats.");
 
         var surge = request.SurgeMultiplier <= 0 ? 1m : request.SurgeMultiplier;
-        var perSeat = FareSchedule.EstimateTripFare(tier, request.DistanceKm, request.DurationMin, surge);
+        var perSeat = FareSchedule.EstimateSeatPrice(tier, request.DistanceKm, request.DurationMin, surge);
         var total = FareSchedule.Money(perSeat * request.AvailableSeats);
         return new(tier, rate.BaseFee, rate.PerKm, rate.PerMin, rate.Minimum, surge,
             perSeat, request.AvailableSeats, total);

@@ -35,6 +35,11 @@ public record TripStatusViewModel(Guid Id, string Status, bool IsDriver, string?
     DateTime? FreeCancellationUntilUtc = null, Guid? PostedRideId = null, DateTime? ScheduledDepartureUtc = null);
 
 public record TripChatLine(string Sender, string Text, DateTime CreatedUtc);
+public record TripChatMessage(int Id, bool FromDriver, string Text, DateTime CreatedUtc);
+public record TripChatDelivery(TripChatMessage Message, int RecipientId, string SenderName);
+public record TripChatInboxItem(Guid TripId, string OtherName, bool ViewerIsDriver, TripChatMessage? Last);
+public record TripChatThread(Guid TripId, bool ViewerIsDriver, string OtherName, bool IsOpen,
+    IReadOnlyList<TripChatMessage> Messages);
 public record TripTextInput([Required, StringLength(500)] string Text);
 public record TripReviewInput([Range(1, 5)] int Rating, [StringLength(500)] string? Comment);
 public record TripAdvanceInput([EnumDataType(typeof(RideStatus))] RideStatus ExpectedStatus);

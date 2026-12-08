@@ -179,6 +179,7 @@ img { display: block; max-width: 100%; }
   border-radius: var(--r-sm);
   color: var(--text-2);
   font-size: 13.5px;
+  white-space: nowrap;
   transition: color 0.15s, background-color 0.15s;
 }
 
@@ -1733,6 +1734,50 @@ kbd, .kbd {
 
 .auth-split .auth-head { text-align: left; align-items: flex-start; }
 
+.signin-split { grid-template-columns: minmax(0, 400px) minmax(0, 520px); justify-content: center; }
+.signin-split .auth-box { max-width: 400px; }
+.signin-aside { display: flex; flex-direction: column; gap: 22px; }
+.signin-map {
+  position: relative;
+  aspect-ratio: 16 / 11;
+  border-radius: var(--r-xl);
+  overflow: hidden;
+  border: 1px solid var(--line-2);
+  box-shadow: var(--edge), 0 30px 60px -30px rgba(20, 18, 12, 0.35);
+}
+.signin-map > svg { display: block; width: 100%; height: 100%; }
+.signin-route-casing, .signin-route { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.signin-route-casing { stroke: #fff; stroke-width: 11; }
+.signin-route { stroke: var(--text); stroke-width: 5; stroke-dasharray: 640; stroke-dashoffset: 640; animation: signin-draw 1.6s 0.3s var(--ease) forwards; }
+@keyframes signin-draw { to { stroke-dashoffset: 0; } }
+.signin-trip {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  padding: 14px 16px;
+  border-radius: var(--r-lg);
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--line-2);
+  box-shadow: var(--lift);
+  display: grid;
+  gap: 8px;
+}
+.signin-trip-row { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 500; }
+.signin-stop { display: inline-flex; align-items: center; gap: 8px; }
+.signin-stop i { width: 9px; height: 9px; border-radius: 50%; background: var(--text); }
+.signin-stop.is-dest i { background: var(--accent); box-shadow: 0 0 0 1.5px var(--accent-text) inset; border-radius: 2px; }
+.signin-arrow { color: var(--text-3); display: inline-flex; }
+.signin-trip-meta { display: flex; align-items: baseline; justify-content: space-between; font-size: 12.5px; color: var(--text-2); }
+.signin-trip-meta strong { font-size: 20px; font-weight: 600; color: var(--text); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.signin-trip-lock { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--ok); }
+.signin-points { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.signin-points li { display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--text-2); }
+.signin-points svg { width: 32px; height: 32px; padding: 8px; flex-shrink: 0; border-radius: 50%; background: var(--accent-soft); color: var(--accent-text); }
+@media (prefers-reduced-motion: reduce) { .signin-route { animation: none; stroke-dashoffset: 0; } }
+
 .journey {
   position: relative;
   padding: 28px;
@@ -2754,7 +2799,9 @@ kbd, .kbd {
   .rail { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
   .rail-step { padding-bottom: 28px; }
   .auth-split { grid-template-columns: minmax(0, 1fr); max-width: 440px; }
-  .auth-split .journey { display: none; }
+  .auth-split .journey, .signin-aside { display: none; }
+  .signin-split .auth-head { text-align: center; align-items: center; }
+  .topnav { display: none; }
 
   .setup { grid-template-columns: minmax(0, 1fr); }
   .steps { position: static; }

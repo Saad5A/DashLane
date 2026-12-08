@@ -10,7 +10,7 @@ public record CheckoutFare(decimal Base, decimal Distance, decimal Duration, dec
 
     public static CheckoutFare From(TierFare quote, decimal distanceKm, decimal durationMin, decimal discount = 0)
     {
-        var distance = distanceKm * quote.RatePerKm;
+        var distance = DashLane.Services.FareSchedule.DistanceCharge(quote.RatePerKm, distanceKm);
         var duration = durationMin * quote.RatePerMin;
         var subtotal = quote.BaseFee + distance + duration;
         var surge = Money(subtotal * quote.SurgeMultiplier) - quote.BaseFee - Money(distance) - Money(duration);

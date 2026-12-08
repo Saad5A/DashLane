@@ -2,6 +2,7 @@
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
+using DashLane.Hubs;
 using DashLane.Models;
 using DashLane.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -13,7 +14,7 @@ namespace DashLane.Controllers;
 [Authorize]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class RidesController(RideService rides, TimeProvider clock, MembershipService membership,
-    IWebHostEnvironment environment, LocationRouteService locations) : Controller
+    IWebHostEnvironment environment, LocationRouteService locations, TripChatPublisher chatPublisher) : Controller
 {
     private const string DraftKey = "RideDraft";
     private static readonly TimeZoneInfo Toronto = TimeZoneInfo.FindSystemTimeZoneById("America/Toronto");
@@ -22,9 +23,11 @@ public class RidesController(RideService rides, TimeProvider clock, MembershipSe
     public async Task<IActionResult> Policy(CancellationToken ct) => View(await rides.FareRatesAsync(ct));
 
     [AllowAnonymous, HttpGet]
-    public new async Task<IActionResult> Request(bool edit = false, VehicleTier? tier = null, CancellationToken ct = default)
+    public new async Task<IActionResult> Request(bool edit = false, VehicleTier? tier = null, string? to = null,
+        CancellationToken ct = default)
     {
         var form = new RideRequestForm();
+        if (RideRouteCatalog.View.Places.Any(place => place.Id == to)) form.DestinationId = to;
         if (tier is { } selectedTier && Enum.IsDefined(selectedTier))
         {
             form.Tier = selectedTier;
@@ -97,7 +100,7 @@ public class RidesController(RideService rides, TimeProvider clock, MembershipSe
         if (intent == "continue" && quote != null && form.ExpectedFare == quote.Fare && form.ExpectedSurge == quote.SurgeMultiplier)
         {
             var draft = new RideDraft(resolved!.Origin, resolved.Destination,
-                route with { Points = [new(resolved.Origin.Latitude, resolved.Origin.Longitude), new(resolved.Destination.Latitude, resolved.Destination.Longitude)] },
+                route with { Points = Thin(route.Points, 80) },
                 quote, form.Passengers, form.RequiresWheelchairAccess, scheduled, clock.GetUtcNow()) { Id = Guid.NewGuid() };
             TempData[DraftKey] = JsonSerializer.Serialize(draft);
             return RedirectToAction(nameof(Confirm));
@@ -212,7 +215,12 @@ public class RidesController(RideService rides, TimeProvider clock, MembershipSe
         TripPost(id, member => rides.AdvanceTripAsync(id, member, input.ExpectedStatus, environment.IsDevelopment(), ct), ct);
     [HttpPost, ValidateAntiForgeryToken]
     public Task<IActionResult> Chat(Guid id, TripTextInput input, CancellationToken ct) =>
-        TripPost(id, member => rides.ChatAsync(id, member, input.Text, ct), ct);
+        TripPost(id, async member =>
+        {
+            var (error, delivery) = await rides.SendChatAsync(id, member, input.Text, ct);
+            if (delivery != null) await chatPublisher.PublishAsync(id, delivery, ct);
+            return error;
+        }, ct);
     [HttpPost, ValidateAntiForgeryToken]
     public Task<IActionResult> Incident(Guid id, TripTextInput input, CancellationToken ct) =>
         TripPost(id, member => rides.IncidentAsync(id, member, input.Text, false, ct), ct);
@@ -290,6 +298,14 @@ public class RidesController(RideService rides, TimeProvider clock, MembershipSe
             DriverId = options.FirstOrDefault(d => d.Id == input?.DriverId)?.Id ?? options.FirstOrDefault()?.Id,
             PickupInstructions = input?.PickupInstructions, DriverNote = input?.DriverNote })
         { PostedRides = await MemberIdAsync() is int memberId ? await rides.PostedOptionsAsync(draft, memberId, ct) : [] };
+    }
+
+    /// <summary>Drafts live in the TempData cookie, so full road geometry is sampled down to a few dozen points.</summary>
+    private static RideMapPoint[] Thin(IReadOnlyList<RideMapPoint> points, int max)
+    {
+        if (points.Count <= max) return points.ToArray();
+        var step = (points.Count - 1) / (double)(max - 1);
+        return Enumerable.Range(0, max).Select(i => points[(int)Math.Round(i * step)]).ToArray();
     }
 
     private RideDraft? ReadDraft() => ReadDraft(TempData);

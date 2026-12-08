@@ -91,8 +91,10 @@
             document.getElementById("payout-base").textContent = money.format(payout.baseFee);
             document.getElementById("payout-distance-label").textContent =
                 `${distanceKm.toFixed(1)} km × ${money.format(payout.ratePerKm)}`;
+            // Mirrors FareSchedule.DistanceCharge: kilometres past 60 bill at 60% of the rate.
+            const highwayKm = Math.max(0, distanceKm - 60);
             document.getElementById("payout-distance").textContent =
-                money.format(distanceKm * payout.ratePerKm);
+                money.format((distanceKm - highwayKm) * payout.ratePerKm + highwayKm * payout.ratePerKm * .6);
             document.getElementById("payout-time-label").textContent =
                 `${durationMin} min × ${money.format(payout.ratePerMin)}`;
             document.getElementById("payout-time").textContent =

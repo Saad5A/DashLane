@@ -87,6 +87,8 @@
             tripControls.hidden = false;
             tripControls.dataset.bookingId = result.body.id;
             tripControls.dataset.status = next;
+            const chatLink = document.getElementById("trip-chat-link");
+            chatLink.dataset.openChat = result.body.id;
             document.getElementById("trip-status-label").textContent = `${statusNames[next] || next} · ${riderName}`;
             document.getElementById("trip-pickup").textContent = pickup;
             refreshTripButtons();

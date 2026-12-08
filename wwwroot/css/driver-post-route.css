@@ -104,13 +104,19 @@
 }
 
 .post-add-stop {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
     border: 1px solid var(--line-2);
     border-radius: 999px;
     background: var(--accent-soft);
     color: var(--accent-text);
+    font: inherit;
     font-weight: 700;
     min-height: 2.6rem;
     padding: .45rem 1rem;
+    cursor: pointer;
+    text-decoration: none;
 }
 
 .post-add-stop:hover {
