@@ -1,4 +1,6 @@
 @model DashLane.Models.ActiveTripViewModel
+@inject IWebHostEnvironment HostEnvironment
+@inject IConfiguration Configuration
 @{
     ViewData["Title"] = "Live Dispatch";
     ViewData["Step"] = 4;
@@ -20,11 +22,45 @@
          data-toggle-url="@Url.Action("ToggleAvailability", "DriverApi")"
          data-respond-url="@Url.Action("Respond", "DriverApi")"
          data-simulate-url="@Url.Action("SimulateRequest", "DriverApi")"
-         data-pending-url="@Url.Action("PendingRequest", "DriverApi")"
+         data-pending-url="@Url.Action("PendingRequest", "DriverApi", new { postedRideId = Model.PostedRideId })"
          data-is-online="@Model.IsOnline.ToString().ToLowerInvariant()">
     <partial name="_DriverReturnLinks" />
     <partial name="_PostRideSteps" />
     @Html.AntiForgeryToken()
+    @if (TempData["ListingNotice"] is string listingNotice)
+    {
+        <p class="ride-notice" role="status">@listingNotice</p>
+    }
+    @if (Model.RideStatus is PostedRideStatus.Active or PostedRideStatus.Scheduled)
+    {
+        <details class="ride-card post-card">
+            <summary>Manage listing</summary>
+            <form asp-action="EditListing" asp-route-id="@Model.PostedRideId" method="post">
+                <label for="new-departure">Departure (Eastern time)</label>
+                <input id="new-departure" name="departure" type="datetime-local"
+                       value="@TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(Model.DepartureUtc, DateTimeKind.Utc), toronto).ToString("yyyy-MM-ddTHH:mm")" required />
+                <label for="new-instructions">Pickup instructions</label>
+                <textarea id="new-instructions" name="instructions" maxlength="400">@Model.PickupInstructions</textarea>
+                <label><input name="autoApprove" type="checkbox" value="true" checked="@Model.AutoApproveRiders" /> Instant Book</label>
+                <button type="submit">Save listing</button>
+            </form>
+            <form asp-action="CancelListing" asp-route-id="@Model.PostedRideId" method="post">
+                <button type="submit" class="ride-secondary">Cancel listing and its bookings</button>
+            </form>
+        </details>
+    }
+    @if (Model.PostedBookings.Count > 0)
+    {
+        <section class="ride-card post-card">
+            <h2>Riders for this listing</h2>
+            <ul>
+                @foreach (var booking in Model.PostedBookings)
+                {
+                    <li><a asp-controller="Rides" asp-action="Status" asp-route-id="@booking.BookingId">@booking.RiderName</a> · @booking.Status</li>
+                }
+            </ul>
+        </section>
+    }
     <header class="flow-hero flow-hero-driver" data-scroll-reveal>
         <div class="flow-hero-copy">
             <p class="flow-brand-mark">DashLane · Driver</p>
@@ -67,8 +103,11 @@
             <div class="ride-card post-card" id="request-panel" data-scroll-reveal data-scroll-reveal-delay="2">
                 <h2>Incoming rider request</h2>
                 <div id="request-empty" class="request-empty" @(Model.PendingRequest != null ? "hidden" : null)>
-                    <p>No pending requests. Use the demo button to simulate a 30-second dispatch offer.</p>
-                    <button type="button" class="post-add-stop" id="simulate-request">Simulate Incoming Rider Request</button>
+                    <p>No pending requests.</p>
+                    @if (HostEnvironment.IsDevelopment() && Configuration.GetValue<bool>("Demo:Enabled"))
+                    {
+                        <button type="button" class="post-add-stop" id="simulate-request">Simulate Incoming Rider Request</button>
+                    }
                 </div>
 
                 <div id="request-card" class="request-card" @(Model.PendingRequest == null ? "hidden" : null)
@@ -78,7 +117,7 @@
                     <div class="request-top">
                         <div>
                             <strong id="request-name">@(Model.PendingRequest?.RiderName ?? "Rider")</strong>
-                            <span class="request-rating post-tabular" id="request-rating">★ @(Model.PendingRequest?.RiderRating.ToString("0.0") ?? "4.9")</span>
+                            <span class="request-rating post-tabular" id="request-rating">@(Model.PendingRequest?.RiderRating is double rating ? $"★ {rating:0.0}" : "No ratings yet")</span>
                         </div>
                         <span class="post-tabular request-payout" id="request-payout">@((Model.PendingRequest?.GuaranteedPayout ?? 0m).ToString("C", money))</span>
                     </div>
@@ -86,7 +125,7 @@
                     <p class="post-tabular" id="request-passengers">@(Model.PendingRequest?.Passengers ?? 0) passenger(s)</p>
                     <div class="countdown" aria-live="polite">
                         <div class="countdown-bar"><span id="countdown-fill"></span></div>
-                        <span class="post-tabular" id="countdown-label">30s</span>
+                        <span class="post-tabular" id="countdown-label"></span>
                     </div>
                     <div class="request-actions">
                         <button type="button" class="request-accept" id="accept-request">Accept Request</button>

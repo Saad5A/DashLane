@@ -13,11 +13,13 @@ public class DriverProfile
     public string? LicenseNumber { get; set; }
     public DateOnly? LicenseExpiry { get; set; }
     public string? LicenseDocumentUrl { get; set; }
+    public DateTime? VerificationReviewedUtc { get; set; }
     public bool LicenseVerified { get; set; }
     public bool BackgroundCheckVerified { get; set; }
     public DriverAvailability Availability { get; set; }
     public double Latitude { get; set; }
     public double Longitude { get; set; }
+    public DateTime? LocationUpdatedUtc { get; set; }
     public Vehicle Vehicle { get; set; } = null!;
     public ICollection<PostedRide> PostedRides { get; set; } = new List<PostedRide>();
 

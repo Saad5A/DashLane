@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace DashLane.Controllers;
 
 [Authorize]
-public class DriverController(DriverService drivers, MembershipService membership, TimeProvider clock, LocationRouteService locations) : Controller
+public class DriverController(DriverService drivers, MembershipService membership, TimeProvider clock, LocationRouteService locations, RideService rides) : Controller
 {
     private const string DraftKey = "PostedRideDraft";
     private static readonly TimeZoneInfo Toronto = TimeZoneInfo.FindSystemTimeZoneById("America/Toronto");
@@ -61,6 +61,12 @@ public class DriverController(DriverService drivers, MembershipService membershi
             return View(input);
         }
 
+        var verification = await drivers.VerificationStatusAsync(memberId, ct);
+        if (!verification.CanPublishRides)
+        {
+            TempData["VerificationNotice"] = verification.Message;
+            return RedirectToAction(nameof(Onboarding));
+        }
         return RedirectToAction(nameof(PostRoute));
     }
 
@@ -306,6 +312,33 @@ public class DriverController(DriverService drivers, MembershipService membershi
 
         ViewData["Step"] = 4;
         return View(model);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> EditListing(Guid id, string? departure, string? instructions, bool autoApprove,
+        CancellationToken ct)
+    {
+        if (await CurrentMemberIdAsync() is not int memberId) return Challenge();
+        if (!DateTime.TryParseExact(departure, "yyyy-MM-ddTHH:mm", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var local) || Toronto.IsInvalidTime(local) ||
+            Toronto.IsAmbiguousTime(local) || instructions?.Length > 400)
+        {
+            TempData["ListingNotice"] = "Enter a valid Eastern departure time and up to 400 characters of pickup instructions.";
+        }
+        else
+        {
+            TempData["ListingNotice"] = await rides.UpdatePostedRideAsync(id, memberId,
+                TimeZoneInfo.ConvertTimeToUtc(local, Toronto), instructions?.Trim(), autoApprove, ct) ?? "Listing saved.";
+        }
+        return RedirectToAction(nameof(ActiveTrip), new { id });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> CancelListing(Guid id, CancellationToken ct)
+    {
+        if (await CurrentMemberIdAsync() is not int memberId) return Challenge();
+        TempData["ListingNotice"] = await rides.CancelPostedRideAsync(id, memberId, ct) ?? "Listing cancelled.";
+        return RedirectToAction(nameof(ActiveTrip), new { id });
     }
 
     private static PublishRideViewModel BuildPublishModel(PostedRideDraft draft, DriverProfile profile) =>

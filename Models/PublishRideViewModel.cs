@@ -37,6 +37,8 @@ public class ActiveTripViewModel
     public Guid PostedRideId { get; set; }
     public bool IsOnline { get; set; }
     public PostedRideStatus RideStatus { get; set; }
+    public string? PickupInstructions { get; set; }
+    public bool AutoApproveRiders { get; set; }
     public string OriginAddress { get; set; } = "";
     public string DestinationAddress { get; set; } = "";
     public string OriginPlaceId { get; set; } = "";
@@ -53,6 +55,7 @@ public class ActiveTripViewModel
     public IReadOnlyList<PostedRideStopDraft> Stops { get; set; } = [];
     public IncomingRiderRequestView? PendingRequest { get; set; }
     public ActiveBookingView? ActiveBooking { get; set; }
+    public IReadOnlyList<ActiveBookingView> PostedBookings { get; set; } = [];
     public IReadOnlyList<RidePlace> Places { get; set; } = [];
     public IReadOnlyList<RidePreview> Routes { get; set; } = [];
 }
@@ -60,7 +63,7 @@ public class ActiveTripViewModel
 public record IncomingRiderRequestView(
     Guid BookingId,
     string RiderName,
-    double RiderRating,
+    double? RiderRating,
     string PickupLabel,
     int Passengers,
     decimal GuaranteedPayout,
@@ -79,6 +82,8 @@ public record ActiveBookingView(
 public class ToggleAvailabilityRequest
 {
     public bool Online { get; init; }
+    public double? Latitude { get; init; }
+    public double? Longitude { get; init; }
 }
 
 public record ToggleAvailabilityResult(bool IsOnline, string Availability);

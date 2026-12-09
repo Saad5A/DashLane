@@ -1,0 +1,12 @@
+@{ ViewData["Title"] = "Delete account"; }
+<div class="container py-4">
+    <h1>Delete account</h1>
+    <p>This removes access, clears your personal profile and uploads, and cancels unbooked listings. Trip records remain under a deleted-member label.</p>
+    @if (ViewData["Error"] is string error) { <p role="alert">@error</p> }
+    <form method="post" asp-action="Delete">
+        <label for="confirmation">Type DELETE to confirm</label>
+        <input id="confirmation" name="confirmation" autocomplete="off" required />
+        <button type="submit">Permanently delete my account</button>
+    </form>
+    <a asp-controller="Home" asp-action="Profile">Back to profile</a>
+</div>

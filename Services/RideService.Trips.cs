@@ -25,7 +25,7 @@ public partial class RideService
         ride.Status is RideStatus.Assigned or RideStatus.Arrived or RideStatus.InProgress;
 
     private static decimal CancellationCharge(RideBooking ride, DateTime now) =>
-        (ride.ScheduledDepartureUtc ?? ride.AssignedUtc) is DateTime assigned && now > assigned.AddMinutes(2) && !IsLate(ride, now) ? 5m : 0m;
+        ((ride.PostedRideId != null ? ride.ScheduledDepartureUtc : null) ?? ride.AssignedUtc) is DateTime assigned && now > assigned.AddMinutes(2) && !IsLate(ride, now) ? 5m : 0m;
 
     private static RideMapPoint Position(RideBooking ride) => CanChat(ride) && ride.Driver is { } driver
         ? new(driver.Latitude, driver.Longitude) : new(ride.PickupLatitude, ride.PickupLongitude);
@@ -51,17 +51,17 @@ public partial class RideService
         return new TripStatusViewModel(id, ride.Status.ToString(), isDriver, driver?.Member.PublicName,
             driver == null ? null : $"{driver.Vehicle.Make} {driver.Vehicle.Model}", driver?.Vehicle.Plate,
             new(ride.PickupLatitude, ride.PickupLongitude), new(ride.DestinationLatitude, ride.DestinationLongitude),
-            driver != null && CanChat(ride) ? Position(ride) : null, ride.PickupInstructions, ride.AcceptanceDeadlineUtc,
+            driver?.LocationUpdatedUtc >= now.AddMinutes(-2) && CanChat(ride) ? Position(ride) : null, ride.PickupInstructions, ride.AcceptanceDeadlineUtc,
             ride.PickupEtaUtc, now, ride.Status == RideStatus.Assigned && IsLate(ride, now),
             !isDriver && CanCancel(ride) ? CancellationCharge(ride, now) : null,
             ride.CancellationFee, ride.CancellationReason, ride.QuotedFare ?? ride.FareBeforeDiscount,
             ride.SurgeMultiplier, ride.PromoDiscount, ride.IncludedTax, payment?.Amount, payment?.Method,
             payment?.Reference, reviewed, chat, (isDriver || demo) &&
                 (ride.Status is RideStatus.Assigned or RideStatus.Arrived or RideStatus.InProgress ||
-                 demo && ride.Status == RideStatus.Requested && ride.DriverProfileId != null),
+                 demo && ride.PostedRideId == null && ride.Status == RideStatus.Requested && ride.DriverProfileId != null),
             ride.StartedUtc, ride.CompletedUtc,
             await db.FareSnapshots.AsNoTracking().SingleOrDefaultAsync(fare => fare.RideBookingId == id, ct),
-            (ride.ScheduledDepartureUtc ?? ride.AssignedUtc)?.AddMinutes(2), ride.PostedRideId, ride.ScheduledDepartureUtc);
+            ((ride.PostedRideId != null ? ride.ScheduledDepartureUtc : null) ?? ride.AssignedUtc)?.AddMinutes(2), ride.PostedRideId, ride.ScheduledDepartureUtc);
     }
 
     public Task<string?> CancelTripAsync(Guid id, int memberId, decimal expectedFee, CancellationToken ct) =>
@@ -94,7 +94,7 @@ public partial class RideService
             var now = clock.GetUtcNow().UtcDateTime;
             switch (ride.Status)
             {
-                case RideStatus.Requested when demo && ride.AcceptanceDeadlineUtc > now &&
+                case RideStatus.Requested when demo && ride.PostedRideId == null && ride.AcceptanceDeadlineUtc > now &&
                     ride.Driver.Availability == DriverAvailability.Dispatched:
                     ride.Status = RideStatus.Assigned;
                     ride.AssignedUtc = now;
@@ -107,6 +107,8 @@ public partial class RideService
                     ride.ArrivedUtc = now;
                     break;
                 case RideStatus.Arrived:
+                    if (ride.PostedRideId is Guid startedPost && db.PostedRides.Find(startedPost) is { } startingListing)
+                        startingListing.Status = PostedRideStatus.InProgress;
                     ride.Status = RideStatus.InProgress;
                     ride.StartedUtc = now;
                     ride.Driver.Availability = DriverAvailability.OnTrip;
@@ -115,6 +117,12 @@ public partial class RideService
                     ReleaseDriver(ride);
                     ride.Status = RideStatus.Completed;
                     ride.CompletedUtc = now;
+                    if (ride.PostedRideId is Guid completedPost &&
+                        !db.RideBookings.Any(other => other.PostedRideId == completedPost && other.Id != ride.Id &&
+                            (other.Status == RideStatus.Requested || other.Status == RideStatus.Assigned ||
+                             other.Status == RideStatus.Arrived || other.Status == RideStatus.InProgress)) &&
+                        db.PostedRides.Find(completedPost) is { } completedListing)
+                        completedListing.Status = PostedRideStatus.Completed;
                     break;
                 default:
                     return "This trip cannot advance.";
@@ -201,21 +209,32 @@ public partial class RideService
                 return "Only the driver can share a location during an active trip.";
             ride.Driver.Latitude = input.Latitude!.Value;
             ride.Driver.Longitude = input.Longitude!.Value;
+            ride.Driver.LocationUpdatedUtc = clock.GetUtcNow().UtcDateTime;
             return null;
         }, ct);
 
-    public Task<string?> IncidentAsync(Guid id, int memberId, string text, bool sos, CancellationToken ct) =>
-        string.IsNullOrWhiteSpace(text) || text.Trim().Length > 500
-        ? Task.FromResult<string?>("Enter a report of 1 to 500 characters.")
-        : ChangeTripAsync(id, memberId, ride =>
+    public async Task<string?> IncidentAsync(Guid id, int memberId, string text, bool sos, CancellationToken ct,
+        bool notifyContact = false)
+    {
+        if (string.IsNullOrWhiteSpace(text) || text.Trim().Length > 500)
+            return "Enter a report of 1 to 500 characters.";
+        var contact = sos && notifyContact ? await db.Members.Where(member => member.Id == memberId)
+            .Select(member => member.EmergencyContactEmail).SingleOrDefaultAsync(ct) : null;
+        return await ChangeTripAsync(id, memberId, ride =>
         {
-            if (sos && !CanChat(ride)) return "The SOS simulation is available during an active assigned ride.";
-            var point = Position(ride);
+            if (sos && !CanChat(ride)) return "Urgent safety reporting is available during an active assigned ride.";
+            var now = clock.GetUtcNow().UtcDateTime;
+            if (sos && db.TripIncidents.Any(incident => incident.RideBookingId == id &&
+                incident.ReporterId == memberId && incident.IsSos && incident.ResolvedUtc == null))
+                return null;
+            var point = ride.Driver?.LocationUpdatedUtc >= now.AddMinutes(-2) ? Position(ride) :
+                new RideMapPoint(ride.PickupLatitude, ride.PickupLongitude);
             db.TripIncidents.Add(new TripIncident { RideBookingId = id, ReporterId = memberId,
                 IsSos = sos, Text = text.Trim(), Latitude = point.Latitude, Longitude = point.Longitude,
-                CreatedUtc = clock.GetUtcNow().UtcDateTime });
+                ContactEmail = contact, CreatedUtc = clock.GetUtcNow().UtcDateTime });
             return null;
         }, ct);
+    }
 
     public async Task<string?> ReviewTripAsync(Guid id, int memberId, TripReviewInput input, CancellationToken ct)
     {
@@ -251,7 +270,7 @@ public partial class RideService
 
     private static void ReleaseDriver(RideBooking ride)
     {
-        if (ride.PostedRideId != null && ride.Status == RideStatus.Assigned) return;
+        if (ride.PostedRideId != null && ride.Status != RideStatus.InProgress) return;
         if (ride.Driver?.Availability is DriverAvailability.Dispatched or DriverAvailability.OnTrip)
             ride.Driver.Availability = DriverAvailability.Available;
     }

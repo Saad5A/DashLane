@@ -124,6 +124,18 @@
                     </button>
                 </div>
             </form>
+            <form asp-controller="Account" asp-action="EmergencyContact" method="post" class="card">
+                <h2>Emergency contact</h2>
+                @if (TempData["EmergencyContactNotice"] is string contactNotice)
+                {
+                    <p role="status">@contactNotice</p>
+                }
+                <label for="emergency-email">Email (optional)</label>
+                <input id="emergency-email" name="email" type="email" maxlength="256" value="@Model.EmergencyContactEmail" />
+                <p>Add someone who has agreed to be contacted. Clear the address and save to remove it. You can choose to email them when filing an urgent trip report.</p>
+                <button type="submit" class="btn btn-secondary">Save emergency contact</button>
+            </form>
+            <p><a asp-controller="Account" asp-action="Delete">Delete account</a></p>
 
             <aside class="card preview rise rise-2" aria-label="@T("Profile preview")">
                 <div class="preview-label">

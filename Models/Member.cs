@@ -5,6 +5,8 @@ public class Member
     public int Id { get; set; }
     public string Email { get; set; } = "";
     public string? PasswordHash { get; set; }
+    public int SessionVersion { get; set; }
+    public DateTime? DeletedUtc { get; set; }
     public string? GoogleSubjectId { get; set; }
     public string FullName { get; set; } = "";
     public DateTime CreatedAtUtc { get; set; }
@@ -21,6 +23,7 @@ public class Member
     public string Preferences { get; set; } = "";
     public DateTime? ProfileCompletedUtc { get; set; }
 
+    public string? EmergencyContactEmail { get; set; }
     public string? PhoneNumber { get; set; }
     public bool PhoneVerified { get; set; }
     public string? PhoneCodeHash { get; set; }

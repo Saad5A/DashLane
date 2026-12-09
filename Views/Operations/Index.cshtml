@@ -1,0 +1,89 @@
+@{
+    ViewData["Title"] = "Operations";
+    var identities = (IEnumerable<Member>)ViewData["Identities"]!;
+    var drivers = (IEnumerable<DriverProfile>)ViewData["Drivers"]!;
+    var rates = (IEnumerable<RideFareRate>)ViewData["FareRates"]!;
+    var promotions = (IEnumerable<Promotion>)ViewData["Promotions"]!;
+    var incidents = (IEnumerable<TripIncident>)ViewData["Incidents"]!;
+}
+<div class="container py-4">
+    <h1>Operations</h1>
+    <h2>Open safety reports</h2>
+    @foreach (var report in incidents)
+    {
+        <article class="border rounded p-3 mb-3">
+            <h3>@(report.IsSos ? "Urgent safety report" : "Incident report")</h3>
+            <p>Trip @report.RideBookingId · Member @report.ReporterId · @report.CreatedUtc.ToString("u")</p>
+            <p>@report.Text</p>
+            <p>Trip position @report.Latitude, @report.Longitude</p>
+            <form asp-action="ResolveIncident" method="post">
+                <input type="hidden" name="id" value="@report.Id" />
+                <button type="submit">Mark resolved</button>
+            </form>
+        </article>
+    }
+    <h2>Identity review</h2>
+    @foreach (var member in identities)
+    {
+        <article class="border rounded p-3 mb-3">
+            <h3>@member.LegalName</h3>
+            <p>@member.DocumentType · <a asp-action="IdentityDocument" asp-route-id="@member.Id">Download document</a></p>
+            <form asp-action="ReviewIdentity" method="post">
+                <input type="hidden" name="id" value="@member.Id" />
+                <input type="hidden" name="document" value="@member.DocumentFileName" />
+                <button type="submit" name="approved" value="true">Approve</button>
+                <button type="submit" name="approved" value="false">Reject</button>
+            </form>
+        </article>
+    }
+    <h2>Driver verification</h2>
+    @foreach (var driver in drivers)
+    {
+        <article class="border rounded p-3 mb-3">
+            <h3>@driver.Member.LegalName</h3>
+            <p>
+                <a asp-action="LicenceDocument" asp-route-id="@driver.Id" asp-route-side="front">Licence front</a>
+                · <a asp-action="LicenceDocument" asp-route-id="@driver.Id" asp-route-side="back">Licence back</a>
+            </p>
+            <form asp-action="ReviewDriver" method="post">
+                <input type="hidden" name="id" value="@driver.Id" />
+                <input type="hidden" name="documents" value="@driver.LicenseDocumentUrl" />
+                <label><input type="checkbox" name="licenceApproved" value="true" /> Licence passed review</label>
+                <label><input type="checkbox" name="backgroundApproved" value="true" /> Background check passed</label>
+                <button type="submit">Record decision</button>
+            </form>
+        </article>
+    }
+    <h2>Fare rates</h2>
+    @foreach (var rate in rates)
+    {
+        <form asp-action="SaveFare" method="post" class="border rounded p-3 mb-3">
+            <h3>@rate.Tier</h3>
+            <input type="hidden" name="tier" value="@rate.Tier" />
+            <label>Base fee <input name="baseFee" value="@rate.BaseFee" inputmode="decimal" required /></label>
+            <label>Per km <input name="perKm" value="@rate.PerKm" inputmode="decimal" required /></label>
+            <label>Per minute <input name="perMin" value="@rate.PerMin" inputmode="decimal" required /></label>
+            <label>Minimum <input name="minimum" value="@rate.Minimum" inputmode="decimal" required /></label>
+            <label>Capacity <input type="number" name="capacity" value="@rate.Capacity" min="1" max="6" required /></label>
+            <button type="submit">Save fare rate</button>
+        </form>
+    }
+    <h2>Promotions</h2>
+    @foreach (var promo in promotions)
+    {
+        <form asp-action="DisablePromotion" method="post" class="mb-2">
+            <input type="hidden" name="id" value="@promo.Id" />
+            <strong>@promo.Code</strong> · @promo.RedemptionCount / @promo.RedemptionLimit used
+            @if (promo.IsActive) { <button type="submit">Disable</button> }
+            else { <span>Disabled</span> }
+        </form>
+    }
+    <form asp-action="AddPromotion" method="post" class="border rounded p-3 mb-3">
+        <label>Code <input name="code" minlength="3" maxlength="24" required /></label>
+        <label>Discount (CAD) <input name="discountAmount" inputmode="decimal" required /></label>
+        <label>Redemption limit <input type="number" name="redemptionLimit" min="1" max="100000" required /></label>
+        <label>Starts (UTC) <input type="datetime-local" name="startsUtc" required /></label>
+        <label>Ends (UTC) <input type="datetime-local" name="endsUtc" required /></label>
+        <button type="submit">Create promotion</button>
+    </form>
+</div>

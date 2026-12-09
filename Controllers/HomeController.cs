@@ -97,7 +97,7 @@ public class HomeController : Controller
             .OrderByDescending(r => r.RequestedUtc).FirstOrDefaultAsync(ct);
         var posted = _db.PostedRides.AsNoTracking().Where(r => r.Driver.MemberId == member.Id);
         var upcoming = await posted.Where(r => r.Status == PostedRideStatus.InProgress ||
-            r.Status == PostedRideStatus.Active || (r.Status == PostedRideStatus.Scheduled && r.DepartureTime >= DateTime.UtcNow))
+            ((r.Status == PostedRideStatus.Active || r.Status == PostedRideStatus.Scheduled) && r.DepartureTime >= DateTime.UtcNow))
             .OrderBy(r => r.DepartureTime).FirstOrDefaultAsync(ct);
         // IsDriver identifies the review author: drivers rate riders and riders rate drivers.
         var ratings = await _db.ReviewFeedback.AsNoTracking()
@@ -538,6 +538,7 @@ public class HomeController : Controller
             return blockedIdentity;
         }
 
+        string? previousDocument = null;
         var allowed = new[] { "Driver's Licence", "Passport", "Provincial Photo ID" };
         if (removeDocument)
         {
@@ -565,6 +566,7 @@ public class HomeController : Controller
         {
             try
             {
+                previousDocument = member.DocumentFileName;
                 member.DocumentFileName = await _membership.SaveFileAsync(member, document, "document");
             }
             catch (InvalidOperationException exception)
@@ -581,6 +583,7 @@ public class HomeController : Controller
 
         if (documentChanged || member.DocumentCheckedUtc == null)
         {
+            MembershipService.ClearDocumentCheck(member);
             var path = _membership.MemberFilePath(member, member.DocumentFileName);
             var check = path == null
                 ? new IdCheckResult(null, "The automatic check couldn't run. Your document will be reviewed manually.", null)
@@ -590,6 +593,8 @@ public class HomeController : Controller
             member.DocumentCheckId = check.TransactionId;
             member.DocumentCheckedUtc = check.Ran ? DateTime.UtcNow : null;
             await _membership.SaveAsync(member);
+
+            _membership.DeleteMemberFile(member, previousDocument);
 
             if (check.Decision == "reject")
             {
@@ -627,6 +632,12 @@ public class HomeController : Controller
         if (member.CompletedSteps < 4)
         {
             ViewData["Notice"] = Text.T("Finish each onboarding step before completing setup.");
+            return View("Review", member);
+        }
+
+        if (member.DocumentCheckDecision != "accept")
+        {
+            ViewData["Notice"] = "Your identity document must be approved before you can complete setup.";
             return View("Review", member);
         }
 
@@ -813,7 +824,8 @@ public class HomeController : Controller
         {
             new(ClaimTypes.NameIdentifier, member.Id.ToString()),
             new(ClaimTypes.Email, member.Email),
-            new(ClaimTypes.Name, member.FullName)
+            new(ClaimTypes.Name, member.FullName),
+            new("session_version", member.SessionVersion.ToString())
         };
         var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
         await HttpContext.SignInAsync(

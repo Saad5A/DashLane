@@ -22,7 +22,7 @@
             map.fitBounds(group.getBounds().extend(driver ?? pickup), { padding: [48, 48] });
             setText('trip-map-distance', `${Number(result.distanceKm).toFixed(1)} km`);
             setText('trip-map-duration', `${Math.round(result.durationMin)} min drive`);
-            setText('trip-map-source', result.estimated ? 'Estimated route' : 'Live road route');
+            setText('trip-map-source', result.estimated ? 'Estimated route' : 'Road route');
         })
         .catch(() => setText('trip-map-source', 'Route unavailable — showing stops only'));
 
@@ -34,8 +34,15 @@
             if (!response.ok) return;
             const trip = await response.json();
             const position = trip.driverPosition ? [trip.driverPosition.latitude, trip.driverPosition.longitude] : null;
-            if (!position) return;
+            if (!position) {
+                if (carMarker) map.removeLayer(carMarker);
+                carMarker = null;
+                driver = null;
+                setText('trip-map-driver', 'No recent location');
+                return;
+            }
             if (carMarker) carMarker.setLatLng(position); else carMarker = DashLaneMap.car(map, position);
+            setText('trip-map-driver', 'Shown with the car icon');
             driver = position;
         } catch { /* Keep the last position while offline. */ }
     }

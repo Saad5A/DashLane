@@ -81,7 +81,7 @@ public class RidesApiController(RideService rides, MembershipService membership,
 
     [HttpPost("{id:guid}/sos"), ValidateAntiForgeryToken]
     public Task<IActionResult> Sos(Guid id, CancellationToken ct) =>
-        TripAction(memberId => rides.IncidentAsync(id, memberId, "Simulated emergency contact notification", true, ct));
+        TripAction(memberId => rides.IncidentAsync(id, memberId, "Rider or driver requested urgent safety assistance.", true, ct));
 
     [HttpPost("{id:guid}/review"), ValidateAntiForgeryToken]
     public Task<IActionResult> Review(Guid id, TripReviewInput input, CancellationToken ct) =>

@@ -66,6 +66,10 @@ public static class SampleDataSeeder
                 member.PasswordHash = hasher.HashPassword(member, DemoPassword);
                 db.Members.Add(member);
             }
+            else if (member.DocumentType == "Demo identity" && member.PasswordHash == null)
+            {
+                member.PasswordHash = hasher.HashPassword(member, DemoPassword);
+            }
 
             var driver = member.Id == 0 ? null : await db.DriverProfiles.Include(d => d.Vehicle)
                 .SingleOrDefaultAsync(d => d.MemberId == member.Id, ct);
@@ -110,6 +114,19 @@ public static class SampleDataSeeder
         }
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
+    }
+
+    public static async Task DisableAsync(DashLaneContext db)
+    {
+        var emails = Drivers.Select(driver => driver.Email).Append("demo.rider@dashlane.local").ToArray();
+        await db.Members.Where(member => emails.Contains(member.Email) && member.DocumentType == "Demo identity")
+            .ExecuteUpdateAsync(rows => rows.SetProperty(member => member.PasswordHash, (string?)null));
+        var ids = Enumerable.Range(0, 55).Select(RideId).ToArray();
+        await db.PostedRides.Where(ride => ids.Contains(ride.Id) &&
+            (ride.Status == PostedRideStatus.Active || ride.Status == PostedRideStatus.Scheduled))
+            .ExecuteUpdateAsync(rows => rows.SetProperty(ride => ride.Status, PostedRideStatus.Cancelled));
+        await db.DriverProfiles.Where(driver => driver.Member.DocumentType == "Demo identity")
+            .ExecuteUpdateAsync(rows => rows.SetProperty(driver => driver.Availability, DriverAvailability.Offline));
     }
 
     private static Guid RideId(int slot) => new(SHA256.HashData(Encoding.UTF8.GetBytes($"dashlane-demo-posted-v1-{slot}"))[..16]);

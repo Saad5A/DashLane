@@ -26,14 +26,23 @@ public class DriverService(DashLaneContext db, TimeProvider clock, IWebHostEnvir
 
         var hasDocument = !string.IsNullOrWhiteSpace(member.DocumentFileName);
         var signupAccepted = string.Equals(member.DocumentCheckDecision, "accept", StringComparison.OrdinalIgnoreCase);
-        var licenseVerified = driver?.LicenseVerified == true || signupAccepted;
-        var backgroundChecked = driver?.BackgroundCheckVerified == true;
-        // Drivers who already passed signup ID verification skip the extra license gate.
-        var requiresLicense = !licenseVerified;
-        var canPublish = !requiresLicense && backgroundChecked && driver?.Vehicle != null;
+        var demo = member.DocumentType == "Demo identity";
+        var currentLicense = driver?.LicenseExpiry is DateOnly expiry &&
+            expiry > DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        var licenseVerified = (demo || driver?.VerificationReviewedUtc != null) &&
+            driver?.LicenseVerified == true && currentLicense;
+        var backgroundChecked = (demo || driver?.VerificationReviewedUtc != null) &&
+            driver?.BackgroundCheckVerified == true;
+        var requiresLicense = !demo && (!currentLicense || !HasPrivateLicense(driver?.LicenseDocumentUrl) ||
+            driver?.VerificationReviewedUtc != null && !licenseVerified);
+        var canPublish = signupAccepted && member.PhoneVerified && licenseVerified && backgroundChecked && driver?.Vehicle != null;
 
-        var message = requiresLicense
-            ? "Upload and verify your government ID or driver license before publishing a ride."
+        var message = !signupAccepted || !member.PhoneVerified
+            ? "Complete your identity and phone verification before publishing a ride."
+            : requiresLicense
+            ? "Submit your driver's licence before publishing a ride."
+            : !licenseVerified
+                ? "Your driver's licence must pass staff review before publishing a ride."
             : !backgroundChecked
                 ? "A completed background check is required before publishing a ride."
                 : driver?.Vehicle == null
@@ -102,7 +111,8 @@ public class DriverService(DashLaneContext db, TimeProvider clock, IWebHostEnvir
             return (false, $"This vehicle tier supports up to {maxCapacity} seats.");
 
         var verification = await VerificationStatusAsync(memberId, ct);
-        var requiresLicense = verification.RequiresLicenseVerification;
+        var requiresLicense = verification.RequiresLicenseVerification ||
+            input.LicenseFront is { Length: > 0 } || input.LicenseBack is { Length: > 0 };
         string? licenseUrl = null;
 
         if (requiresLicense)
@@ -116,6 +126,8 @@ public class DriverService(DashLaneContext db, TimeProvider clock, IWebHostEnvir
 
             try
             {
+                ValidateLicenseFile(input.LicenseFront);
+                ValidateLicenseFile(input.LicenseBack);
                 var front = await SaveLicenseFileAsync(memberId, input.LicenseFront, "front");
                 var back = await SaveLicenseFileAsync(memberId, input.LicenseBack, "back");
                 licenseUrl = JsonSerializer.Serialize(new { front, back });
@@ -133,23 +145,21 @@ public class DriverService(DashLaneContext db, TimeProvider clock, IWebHostEnvir
             driver = new DriverProfile
             {
                 MemberId = memberId,
-                Availability = DriverAvailability.Offline,
-                BackgroundCheckVerified = true
+                Availability = DriverAvailability.Offline
             };
             db.DriverProfiles.Add(driver);
         }
 
-        driver.LicenseNumber = string.IsNullOrWhiteSpace(input.LicenseNumber)
-            ? driver.LicenseNumber : input.LicenseNumber.Trim();
-        driver.LicenseExpiry = input.LicenseExpiry ?? driver.LicenseExpiry;
         if (licenseUrl != null)
         {
+            driver.LicenseNumber = input.LicenseNumber!.Trim();
+            driver.LicenseExpiry = input.LicenseExpiry;
             driver.LicenseDocumentUrl = licenseUrl;
-            driver.LicenseVerified = true;
-        }
-        else if (!requiresLicense)
-        {
-            driver.LicenseVerified = true;
+            driver.LicenseVerified = false;
+            driver.BackgroundCheckVerified = false;
+            driver.VerificationReviewedUtc = null;
+            if (driver.Availability == DriverAvailability.Available)
+                driver.Availability = DriverAvailability.Offline;
         }
 
         driver.Vehicle ??= new Vehicle();
@@ -166,24 +176,55 @@ public class DriverService(DashLaneContext db, TimeProvider clock, IWebHostEnvir
         return (true, null);
     }
 
-    private async Task<string> SaveLicenseFileAsync(int memberId, IFormFile file, string side)
+    private static void ValidateLicenseFile(IFormFile file)
     {
         var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
         if (!LicenseExtensions.Contains(extension))
             throw new InvalidOperationException("Use a JPG, PNG, WebP, or PDF for license uploads.");
         if (file.Length == 0 || file.Length > 10 * 1024 * 1024)
             throw new InvalidOperationException("Each license file must be under 10 MB.");
+    }
 
-        var relativeDir = Path.Combine("uploads", "licenses");
-        var absoluteDir = Path.Combine(environment.WebRootPath, relativeDir);
+    private async Task<string> SaveLicenseFileAsync(int memberId, IFormFile file, string side)
+    {
+        var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+        var absoluteDir = Path.Combine(environment.ContentRootPath, "App_Data", "licenses", memberId.ToString());
         Directory.CreateDirectory(absoluteDir);
 
-        var fileName = $"{memberId}-{side}-{clock.GetUtcNow().UtcDateTime:yyyyMMddHHmmss}{extension}";
+        var fileName = $"{side}-{Guid.NewGuid():N}{extension}";
         var absolutePath = Path.Combine(absoluteDir, fileName);
         await using (var stream = File.Create(absolutePath))
             await file.CopyToAsync(stream);
 
-        return "/" + Path.Combine(relativeDir, fileName).Replace('\\', '/');
+        return fileName;
+    }
+
+    private static bool HasPrivateLicense(string? documents) =>
+        LicenseFileName(documents, "front") != null && LicenseFileName(documents, "back") != null;
+
+    private static string? LicenseFileName(string? documents, string side)
+    {
+        if (string.IsNullOrEmpty(documents)) return null;
+        try
+        {
+            using var json = JsonDocument.Parse(documents);
+            if (!json.RootElement.TryGetProperty(side, out var value)) return null;
+            var name = value.GetString();
+            return name != null && name == Path.GetFileName(name) &&
+                name.StartsWith(side + "-", StringComparison.Ordinal) &&
+                LicenseExtensions.Contains(Path.GetExtension(name)) ? name : null;
+        }
+        catch (JsonException) { return null; }
+        catch (InvalidOperationException) { return null; }
+    }
+
+    public string? LicenseFilePath(DriverProfile driver, string side)
+    {
+        if (side is not ("front" or "back")) return null;
+        var name = LicenseFileName(driver.LicenseDocumentUrl, side);
+        if (name == null) return null;
+        var path = Path.Combine(environment.ContentRootPath, "App_Data", "licenses", driver.MemberId.ToString(), name);
+        return File.Exists(path) ? path : null;
     }
 
     public EstimatePayoutResult EstimatePayout(EstimatePayoutRequest request)
@@ -276,17 +317,6 @@ public class DriverService(DashLaneContext db, TimeProvider clock, IWebHostEnvir
             CreatedUtc = clock.GetUtcNow().UtcDateTime
         };
 
-        // Go online so live dispatch can offer this driver rides immediately.
-        driver.Availability = DriverAvailability.Available;
-        var origin = RideRouteCatalog.View.Places.FirstOrDefault(place =>
-            request.OriginAddress.Contains(place.Name, StringComparison.OrdinalIgnoreCase));
-        if (origin != null)
-        {
-            driver.Latitude = origin.Latitude;
-            driver.Longitude = origin.Longitude;
-        }
-
-        driver.Latitude = resolved.Origin.Latitude; driver.Longitude = resolved.Origin.Longitude;
         db.PostedRides.Add(ride);
         await db.SaveChangesAsync(ct);
         return (new PostedRideResult(ride.Id, ride.Status, ride.OriginAddress, ride.DestinationAddress,
@@ -324,17 +354,22 @@ public class DriverService(DashLaneContext db, TimeProvider clock, IWebHostEnvir
         }, ct);
     }
 
-    public async Task<ToggleAvailabilityResult?> ToggleAvailabilityAsync(int memberId, bool online, CancellationToken ct)
+    public async Task<ToggleAvailabilityResult?> ToggleAvailabilityAsync(int memberId, ToggleAvailabilityRequest request, CancellationToken ct)
     {
         var driver = await db.DriverProfiles.SingleOrDefaultAsync(item => item.MemberId == memberId, ct);
         if (driver == null)
             return null;
 
-        if (online)
+        if (request.Online)
         {
-            if (driver.Availability is DriverAvailability.Dispatched or DriverAvailability.OnTrip)
-                return new(false, driver.Availability.ToString());
-            driver.Availability = DriverAvailability.Available;
+            if (request.Latitude is not (>= -90 and <= 90) || request.Longitude is not (>= -180 and <= 180) ||
+                !(await VerificationStatusAsync(memberId, ct)).CanPublishRides)
+                return null;
+            driver.Latitude = request.Latitude.Value;
+            driver.Longitude = request.Longitude.Value;
+            driver.LocationUpdatedUtc = clock.GetUtcNow().UtcDateTime;
+            if (driver.Availability == DriverAvailability.Offline)
+                driver.Availability = DriverAvailability.Available;
         }
         else if (driver.Availability == DriverAvailability.Available)
         {
@@ -376,15 +411,20 @@ public class DriverService(DashLaneContext db, TimeProvider clock, IWebHostEnvir
             return null;
 
         var stops = ParseStops(ride.IntermediateStopsJson);
-        var pending = await FindPendingRequestAsync(ride.DriverProfileId, ct);
-        var active = await FindActiveBookingAsync(ride.DriverProfileId, ct);
+        var pending = await FindPendingRequestAsync(ride.DriverProfileId, ct, postedRideId);
+        var active = await FindActiveBookingAsync(ride.DriverProfileId, postedRideId, ct);
+        var postedBookings = await db.RideBookings.AsNoTracking()
+            .Include(booking => booking.Rider).Where(booking => booking.PostedRideId == postedRideId &&
+                (booking.Status == RideStatus.Assigned || booking.Status == RideStatus.Arrived ||
+                 booking.Status == RideStatus.InProgress || booking.Status == RideStatus.Completed))
+            .OrderBy(booking => booking.AssignedUtc).ToListAsync(ct);
         var originPlace = MatchPlace(ride.OriginAddress);
         var destinationPlace = MatchPlace(ride.DestinationAddress);
         var corridor = originPlace != null && destinationPlace != null
             ? RideRouteCatalog.Find(originPlace.Id, destinationPlace.Id) : null;
 
         (decimal DistanceKm, decimal DurationMin) metrics = (ride.DistanceKm ?? corridor?.DistanceKm ?? 0, ride.DurationMin ?? corridor?.DurationMin ?? 0);
-        if (originPlace != null && destinationPlace != null)
+        if ((ride.DistanceKm == null || ride.DurationMin == null) && originPlace != null && destinationPlace != null)
         {
             try { metrics = DriverRoutePlanner.Measure(originPlace.Id, destinationPlace.Id,
                 stops.Select(stop => new PostRouteStopInput { Address = stop.Address, PlaceId = stop.PlaceId }).ToArray()); }
@@ -398,6 +438,8 @@ public class DriverService(DashLaneContext db, TimeProvider clock, IWebHostEnvir
                        ride.Driver.Availability == DriverAvailability.Dispatched ||
                        ride.Driver.Availability == DriverAvailability.OnTrip,
             RideStatus = ride.Status,
+            PickupInstructions = ride.PickupInstructions,
+            AutoApproveRiders = ride.AutoApproveRiders,
             OriginAddress = ride.OriginAddress,
             DestinationAddress = ride.DestinationAddress,
             OriginPlaceId = originPlace?.Id ?? "",
@@ -414,6 +456,9 @@ public class DriverService(DashLaneContext db, TimeProvider clock, IWebHostEnvir
             Stops = stops,
             PendingRequest = pending,
             ActiveBooking = active,
+            PostedBookings = postedBookings.Select(booking => new ActiveBookingView(booking.Id, booking.Status,
+                booking.Rider.PublicName, booking.PickupAddress ?? ride.OriginAddress, booking.Passengers,
+                booking.Fare, booking.PickupEtaUtc)).ToArray(),
             Places = RideRouteCatalog.View.Places,
             Routes = RideRouteCatalog.View.Routes
         };
@@ -441,8 +486,6 @@ public class DriverService(DashLaneContext db, TimeProvider clock, IWebHostEnvir
         driver.Availability = DriverAvailability.Available;
         driver.Latitude = origin.Latitude;
         driver.Longitude = origin.Longitude;
-        driver.LicenseVerified = true;
-        driver.BackgroundCheckVerified = true;
 
         var rider = await EnsureDemoRiderAsync(ct);
         var passengers = Math.Clamp(Math.Min(2, posted.AvailableSeats), 1, posted.Vehicle.PassengerCapacity);
@@ -457,6 +500,8 @@ public class DriverService(DashLaneContext db, TimeProvider clock, IWebHostEnvir
             Driver = driver,
             Tier = posted.Vehicle.Tier,
             Status = RideStatus.Requested,
+            PickupAddress = origin.Address,
+            DestinationAddress = destination.Address,
             PickupLatitude = origin.Latitude,
             PickupLongitude = origin.Longitude,
             DestinationLatitude = destination.Latitude,
@@ -483,12 +528,13 @@ public class DriverService(DashLaneContext db, TimeProvider clock, IWebHostEnvir
             $"{origin.Name} · {origin.Address}", passengers, fare, booking.AcceptanceDeadlineUtc!.Value, now), null);
     }
 
-    public async Task<IncomingRiderRequestView?> FindPendingRequestAsync(int driverProfileId, CancellationToken ct)
+    public async Task<IncomingRiderRequestView?> FindPendingRequestAsync(int driverProfileId, CancellationToken ct, Guid? postedRideId = null)
     {
         var now = clock.GetUtcNow().UtcDateTime;
         var booking = await db.RideBookings.AsNoTracking()
             .Include(ride => ride.Rider)
             .Where(ride => ride.DriverProfileId == driverProfileId &&
+                           (ride.PostedRideId == null || ride.PostedRideId == postedRideId) &&
                            ride.Status == RideStatus.Requested &&
                            ride.AcceptanceDeadlineUtc > now)
             .OrderByDescending(ride => ride.RequestedUtc)
@@ -496,20 +542,20 @@ public class DriverService(DashLaneContext db, TimeProvider clock, IWebHostEnvir
         if (booking == null)
             return null;
 
-        var pickup = RideRouteCatalog.View.Places
-            .OrderBy(place => RideService.DistanceKm(booking.PickupLatitude, booking.PickupLongitude,
-                place.Latitude, place.Longitude))
-            .FirstOrDefault();
-        return new IncomingRiderRequestView(booking.Id, booking.Rider.PublicName, 4.9,
-            pickup == null ? "Requested pickup" : $"{pickup.Name} · {pickup.Address}",
+        var rating = await db.ReviewFeedback.Where(review => review.IsDriver &&
+            review.RideBooking.RiderId == booking.RiderId && review.RideBooking.Status == RideStatus.Completed)
+            .AverageAsync(review => (double?)review.Rating, ct);
+        return new IncomingRiderRequestView(booking.Id, booking.Rider.PublicName, rating,
+            booking.PickupAddress ?? "Requested pickup",
             booking.Passengers, booking.Fare, booking.AcceptanceDeadlineUtc!.Value, now);
     }
 
-    private async Task<ActiveBookingView?> FindActiveBookingAsync(int driverProfileId, CancellationToken ct)
+    private async Task<ActiveBookingView?> FindActiveBookingAsync(int driverProfileId, Guid postedRideId, CancellationToken ct)
     {
         var booking = await db.RideBookings.AsNoTracking()
             .Include(ride => ride.Rider)
             .Where(ride => ride.DriverProfileId == driverProfileId &&
+                           (ride.PostedRideId == postedRideId || ride.PostedRideId == null) &&
                            (ride.Status == RideStatus.Assigned || ride.Status == RideStatus.Arrived ||
                             ride.Status == RideStatus.InProgress))
             .OrderByDescending(ride => ride.AssignedUtc)
@@ -517,12 +563,8 @@ public class DriverService(DashLaneContext db, TimeProvider clock, IWebHostEnvir
         if (booking == null)
             return null;
 
-        var pickup = RideRouteCatalog.View.Places
-            .OrderBy(place => RideService.DistanceKm(booking.PickupLatitude, booking.PickupLongitude,
-                place.Latitude, place.Longitude))
-            .FirstOrDefault();
         return new ActiveBookingView(booking.Id, booking.Status, booking.Rider.PublicName,
-            pickup == null ? "Pickup" : $"{pickup.Name} · {pickup.Address}",
+            booking.PickupAddress ?? "Pickup",
             booking.Passengers, booking.Fare, booking.PickupEtaUtc);
     }
 

@@ -3,6 +3,7 @@ using DashLane.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.Google;
 using Microsoft.EntityFrameworkCore;
+using System.Threading.RateLimiting;
 
 EnvFile.Load(Path.Combine(Directory.GetCurrentDirectory(), ".env"));
 Text.Load(Path.Combine(Directory.GetCurrentDirectory(), "Resources"));
@@ -43,6 +44,14 @@ builder.Services.AddHttpClient("nominatim", client =>
 builder.Services.AddDbContext<DashLaneContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("DashLane")));
 builder.Services.AddScoped<MembershipService>();
+builder.Services.AddScoped<AccountMail>();
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("password-reset", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 8, Window = TimeSpan.FromMinutes(1) }));
+});
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<RideService>();
 builder.Services.AddMemoryCache();
@@ -56,6 +65,7 @@ builder.Services.AddHttpClient("routing", client =>
 });
 builder.Services.AddScoped<DriverService>();
 builder.Services.AddHostedService<DispatchExpiryWorker>();
+builder.Services.AddHostedService<SafetyAlertWorker>();
 builder.Services.AddScoped<OtpSender>();
 builder.Services.AddScoped<IdVerifier>();
 builder.Services.AddLocalization();
@@ -80,6 +90,24 @@ var authentication = builder.Services.AddAuthentication(options =>
         options.Cookie.Name = "dashlane.auth";
         options.Cookie.HttpOnly = true;
         options.SlidingExpiration = true;
+        options.Events.OnRedirectToAccessDenied = context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return Task.CompletedTask;
+        };
+        options.Events.OnValidatePrincipal = async context =>
+        {
+            var user = context.Principal;
+            var id = user?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            var version = user?.FindFirst("session_version")?.Value ?? "0";
+            var db = context.HttpContext.RequestServices.GetRequiredService<DashLaneContext>();
+            if (!int.TryParse(id, out var memberId) || !int.TryParse(version, out var sessionVersion) ||
+                !await db.Members.AnyAsync(member => member.Id == memberId && member.DeletedUtc == null &&
+                    member.SessionVersion == sessionVersion &&
+                    ((builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("Demo:Enabled")) ||
+                     member.DocumentType != "Demo identity"), context.HttpContext.RequestAborted))
+                context.RejectPrincipal();
+        };
     })
     .AddCookie("External", options =>
     {
@@ -102,6 +130,10 @@ if (googleOptions.IsConfigured)
     });
 }
 
+builder.Services.AddAuthorization(options => options.AddPolicy("Operations", policy =>
+    policy.RequireAuthenticatedUser().RequireAssertion(context =>
+        int.TryParse(context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var memberId) &&
+        builder.Configuration.GetSection("Operations:MemberIds").Get<int[]>()?.Contains(memberId) == true)));
 builder.Services.AddControllersWithViews();
 builder.Services.AddSignalR(options => options.MaximumReceiveMessageSize = 8 * 1024);
 builder.Services.AddSingleton<DashLane.Hubs.TripChatPublisher>();
@@ -127,6 +159,16 @@ if (!app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 }
 
+// Legacy uploads may still exist on disk until staff migrate or remove them.
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/uploads"))
+    {
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
+    await next();
+});
 app.UseStaticFiles(new StaticFileOptions
 {
     OnPrepareResponse = context =>
@@ -141,6 +183,7 @@ app.UseStaticFiles(new StaticFileOptions
 });
 
 app.UseRouting();
+app.UseRateLimiter();
 app.UseRequestLocalization();
 
 app.UseAuthentication();
@@ -155,7 +198,10 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<DashLaneContext>();
     await DatabaseInitializer.InitializeAsync(db);
-    await SampleDataSeeder.SeedAsync(db);
+    if (app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("Demo:Enabled"))
+        await SampleDataSeeder.SeedAsync(db);
+    else
+        await SampleDataSeeder.DisableAsync(db);
 }
 
 app.Run();

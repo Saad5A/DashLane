@@ -103,7 +103,11 @@
 
             <div class="ride-card post-card" data-scroll-reveal data-scroll-reveal-delay="1">
                 <h2>Security verification</h2>
-                <p class="post-lede">Badges carry over from signup. License upload appears only when still required.</p>
+                @if (TempData["VerificationNotice"] is string verificationNotice)
+                {
+                    <p class="ride-notice" role="status">@verificationNotice</p>
+                }
+                <p class="post-lede">Staff review your driver’s licence and background-check results before you can publish a ride.</p>
 
                 <div class="post-badges" aria-label="Verification badges">
                     @if (Model.PhoneVerified)
@@ -131,7 +135,7 @@
                 @if (Model.RequiresLicenseVerification)
                 {
                     <div class="post-alert post-alert-amber" role="status">
-                        You didn’t complete government ID verification at signup. Enter your license details and upload front and back photos to continue.
+                        Enter your licence details and upload both sides for staff review.
                     </div>
 
                     <div class="post-fields post-fields-license">
@@ -155,7 +159,7 @@
                 }
             </div>
 
-            <button class="ride-primary post-cta" type="submit">Save &amp; continue to Route</button>
+            <button class="ride-primary post-cta" type="submit">Save driver profile</button>
         </div>
 
         <aside class="ride-aside" data-scroll-reveal data-scroll-reveal-delay="2">

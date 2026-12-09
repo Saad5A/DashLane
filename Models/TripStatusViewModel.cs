@@ -19,6 +19,11 @@ public class TripIncident
     public RideBooking RideBooking { get; set; } = null!;
     public int ReporterId { get; set; }
     public bool IsSos { get; set; }
+    public DateTime? AlertSentUtc { get; set; }
+    public string? ContactEmail { get; set; }
+    public DateTime? ContactAlertSentUtc { get; set; }
+    public DateTime? ResolvedUtc { get; set; }
+    public int? ResolvedByMemberId { get; set; }
     public string Text { get; set; } = "";
     public double Latitude { get; set; }
     public double Longitude { get; set; }

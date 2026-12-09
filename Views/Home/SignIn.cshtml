@@ -55,7 +55,7 @@
                 <div class="field">
                     <div class="label-row">
                         <label class="label" for="login-password">@T("Password")</label>
-                        <button type="button" class="link-quiet" data-unavailable-message="@T("Password reset isn't available yet.")" data-status-target="sign-in-status" aria-controls="sign-in-status">@T("Forgot?")</button>
+                        <a class="link-quiet" asp-controller="Account" asp-action="ForgotPassword">@T("Forgot?")</a>
                     </div>
                     <div class="control">
                         @Icon.Get("lock", 16)

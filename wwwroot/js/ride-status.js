@@ -199,7 +199,7 @@
         action('cancel', { expectedFee }, dialogFeedback('cancel-dialog'), () => get('cancel-dialog').close()));
     get('confirm-sos').addEventListener('click', () =>
         action('sos', {}, dialogFeedback('sos-dialog'), () => {
-            dialogFeedback('sos-dialog').textContent = 'Simulated emergency contact notification logged with trip coordinates.';
+            dialogFeedback('sos-dialog').textContent = 'Urgent safety report submitted.';
         }));
     for (const name of ['chat', 'incident']) {
         get(`${name}-form`).addEventListener('submit', event => {

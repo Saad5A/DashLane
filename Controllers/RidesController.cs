@@ -141,6 +141,14 @@ public class RidesController(RideService rides, TimeProvider clock, MembershipSe
             ModelState.AddModelError("", "This posted ride is no longer available. Choose another listing.");
             return View(model);
         }
+        if (ModelState.IsValid && draft.ScheduledUtc > clock.GetUtcNow().UtcDateTime && draft.PostedRideId == null)
+        {
+            TempData[DraftKey] = JsonSerializer.Serialize(draft with { Confirmation = new RideConfirmation
+            {
+                DraftId = draft.Id, PickupInstructions = input.PickupInstructions?.Trim(), DriverNote = input.DriverNote?.Trim()
+            }});
+            return RedirectToAction(nameof(Checkout));
+        }
         if (!ModelState.IsValid || !model.Drivers.Any(d => d.Id == input.DriverId))
         {
             ModelState.AddModelError("", "Choose an available driver and keep each note to 200 characters.");
@@ -225,8 +233,8 @@ public class RidesController(RideService rides, TimeProvider clock, MembershipSe
     public Task<IActionResult> Incident(Guid id, TripTextInput input, CancellationToken ct) =>
         TripPost(id, member => rides.IncidentAsync(id, member, input.Text, false, ct), ct);
     [HttpPost, ValidateAntiForgeryToken]
-    public Task<IActionResult> Sos(Guid id, CancellationToken ct) =>
-        TripPost(id, member => rides.IncidentAsync(id, member, "Simulated emergency contact notification", true, ct), ct);
+    public Task<IActionResult> Sos(Guid id, bool notifyContact, CancellationToken ct) =>
+        TripPost(id, member => rides.IncidentAsync(id, member, "Rider or driver requested urgent safety assistance.", true, ct, notifyContact), ct);
     [HttpPost, ValidateAntiForgeryToken]
     public Task<IActionResult> Review(Guid id, TripReviewInput input, CancellationToken ct) =>
         TripPost(id, member => rides.ReviewTripAsync(id, member, input, ct), ct);
@@ -272,8 +280,8 @@ public class RidesController(RideService rides, TimeProvider clock, MembershipSe
     private CheckoutViewModel CheckoutModel(RideDraft draft, CheckoutInput? input = null)
     {
         var fare = CheckoutFare.From(draft);
-        var notice = draft.PostedRideId == null && draft.ScheduledUtc > clock.GetUtcNow().UtcDateTime
-            ? "Scheduled rides can be previewed. Test checkout supports immediate departures." : null;
+        var notice = draft.ScheduledUtc <= clock.GetUtcNow().UtcDateTime
+            ? "The scheduled departure has passed. Choose a new time." : null;
         return new(draft, fare, notice == null, notice,
             input ?? new CheckoutInput(draft.Id, "Card", null, fare.Total));
     }
@@ -286,14 +294,18 @@ public class RidesController(RideService rides, TimeProvider clock, MembershipSe
 
     private async Task<RideConfirmationViewModel> ConfirmModelAsync(RideDraft draft, RideDriverSelectionInput? input, CancellationToken ct)
     {
-        var matches = await LiveDriversAsync(draft, ct);
+        var matches = draft.ScheduledUtc > clock.GetUtcNow().UtcDateTime ? [] : await LiveDriversAsync(draft, ct);
         var ratings = await rides.RatingsAsync(matches.Select(d => d.Id).ToArray(), ct);
-        var options = matches.Select(d => new RideDriverOption(d.Id, d.Member.PublicName,
+        matches = matches.Take(20).ToList();
+        var roadEstimates = await locations.PickupEstimatesAsync(matches.Select(driver =>
+            new RideMapPoint(driver.Latitude, driver.Longitude)).ToArray(), new(draft.Pickup.Latitude, draft.Pickup.Longitude), ct);
+        var options = matches.Select((d, index) => new RideDriverOption(d.Id, d.Member.PublicName,
             ratings.GetValueOrDefault(d.Id),
             d.Member.PhotoFileName == null ? null : Url.Action(nameof(DriverPhoto), new { d.Id }), d.Vehicle.Make,
             d.Vehicle.Model, d.Vehicle.Year, d.Vehicle.Plate, d.Vehicle.PassengerCapacity, d.Vehicle.WheelchairAccessible,
-            new RideDriverApproach(d.Id, new(d.Latitude, d.Longitude), Math.Max(2, (int)Math.Ceiling(
-                RideService.DistanceKm(draft.Pickup.Latitude, draft.Pickup.Longitude, d.Latitude, d.Longitude) * 2.4))))).ToList();
+            new RideDriverApproach(d.Id, new(d.Latitude, d.Longitude), roadEstimates[index] ?? Math.Max(2, (int)Math.Ceiling(
+                RideService.DistanceKm(draft.Pickup.Latitude, draft.Pickup.Longitude, d.Latitude, d.Longitude) * 2.4)),
+                roadEstimates[index].HasValue))).ToList();
         return new(draft, options, new RideDriverSelectionInput { DraftId = draft.Id,
             DriverId = options.FirstOrDefault(d => d.Id == input?.DriverId)?.Id ?? options.FirstOrDefault()?.Id,
             PickupInstructions = input?.PickupInstructions, DriverNote = input?.DriverNote })

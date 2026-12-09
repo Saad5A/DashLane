@@ -21,8 +21,58 @@
     if (data.pending) showRequest(data.pending);
     refreshTripButtons();
 
+    let locationWatch = null;
+    let locationHeartbeat = null;
+    let lastLocationSent = 0;
+
+    function stopSharingLocation() {
+        if (locationWatch !== null) navigator.geolocation.clearWatch(locationWatch);
+        locationWatch = null;
+        clearInterval(locationHeartbeat);
+        locationHeartbeat = null;
+    }
+
+    function shareLocation() {
+        if (locationWatch !== null) return;
+        if (!navigator.geolocation) {
+            onlineToggle.checked = false;
+            statusEl.textContent = "Location sharing is unavailable in this browser.";
+            return;
+        }
+        lastLocationSent = 0;
+        const share = async ({ coords }) => {
+            if (!onlineToggle.checked || Date.now() - lastLocationSent < 15000) return;
+            lastLocationSent = Date.now();
+            const result = await postJson(page.dataset.toggleUrl, {
+                online: true, latitude: coords.latitude, longitude: coords.longitude
+            });
+            if (!onlineToggle.checked) return;
+            if (result.ok) {
+                mapChip.textContent = "Online";
+                statusEl.textContent = "Your current location is shared with dispatch.";
+            } else {
+                stopSharingLocation();
+                onlineToggle.checked = false;
+                statusEl.textContent = result.message || "Could not share your location.";
+            }
+        };
+        const unavailable = () => {
+            stopSharingLocation();
+            onlineToggle.checked = false;
+            statusEl.textContent = "Allow location sharing to receive nearby ride offers.";
+        };
+        const options = { maximumAge: 15000, timeout: 10000 };
+        locationWatch = navigator.geolocation.watchPosition(share, unavailable, options);
+        locationHeartbeat = setInterval(() => navigator.geolocation.getCurrentPosition(share, unavailable, options), 45000);
+    }
+
     onlineToggle.addEventListener("change", async () => {
-        const result = await postJson(page.dataset.toggleUrl, { online: onlineToggle.checked });
+        if (onlineToggle.checked) {
+            shareLocation();
+            return;
+        }
+        stopSharingLocation();
+        const result = await postJson(page.dataset.toggleUrl, { online: false });
         if (!result.ok) {
             onlineToggle.checked = !onlineToggle.checked;
             statusEl.textContent = result.message || "Could not update availability.";
@@ -34,7 +84,10 @@
             : "You are offline.";
     });
 
-    document.getElementById("simulate-request").addEventListener("click", async () => {
+    window.addEventListener("pagehide", stopSharingLocation);
+    if (onlineToggle.checked) shareLocation();
+
+    document.getElementById("simulate-request")?.addEventListener("click", async () => {
         const result = await postJson(page.dataset.simulateUrl, { postedRideId });
         if (!result.ok) {
             statusEl.textContent = result.message || "Simulation failed.";
@@ -108,12 +161,12 @@
 
     let polling = false;
     const poll = setInterval(async () => {
-        if (polling || document.hidden || !onlineToggle.checked) return;
+        if (polling || document.hidden) return;
         polling = true;
         try {
             const response = await fetch(page.dataset.pendingUrl);
             if (response.ok) {
-                const pending = await response.json();
+                const pending = response.status === 204 ? null : await response.json();
                 if (pending && requestCard.dataset.bookingId !== pending.bookingId) showRequest(pending);
                 else if (!pending && !requestCard.hidden) { clearInterval(countdownTimer); hideRequest(); }
             }
@@ -128,7 +181,7 @@
         requestCard.hidden = false;
         requestCard.dataset.bookingId = request.bookingId;
         document.getElementById("request-name").textContent = request.riderName;
-        document.getElementById("request-rating").textContent = `★ ${Number(request.riderRating).toFixed(1)}`;
+        document.getElementById("request-rating").textContent = request.riderRating == null ? "No ratings yet" : `★ ${request.riderRating.toFixed(1)}`;
         document.getElementById("request-pickup").textContent = request.pickupLabel;
         document.getElementById("request-passengers").textContent = `${request.passengers} passenger(s)`;
         document.getElementById("request-payout").textContent = money.format(request.guaranteedPayout);
@@ -146,15 +199,15 @@
         const deadline = Date.parse(deadlineIso);
         const server = Date.parse(serverIso);
         const offset = Number.isFinite(server) ? server - Date.now() : 0;
-        const total = 30000;
+        const total = Math.max(30000, deadline - (Date.now() + offset));
         const tick = () => {
             const remaining = Math.max(0, deadline - (Date.now() + offset));
             document.getElementById("countdown-fill").style.transform = `scaleX(${remaining / total})`;
-            document.getElementById("countdown-label").textContent = `${Math.ceil(remaining / 1000)}s`;
+            document.getElementById("countdown-label").textContent = `${remaining > 60000 ? Math.ceil(remaining / 60000) + " min" : Math.ceil(remaining / 1000) + "s"}`;
             if (remaining <= 0) {
                 clearInterval(countdownTimer);
                 hideRequest();
-                statusEl.textContent = "Request expired. Simulate another demo offer when ready.";
+                statusEl.textContent = "Request expired.";
             }
         };
         tick();

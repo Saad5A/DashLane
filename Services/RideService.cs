@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DashLane.Services;
 
-public partial class RideService(DashLaneContext db, TimeProvider clock)
+public partial class RideService(DashLaneContext db, TimeProvider clock, LocationRouteService locations)
 {
     private const double DispatchRadiusKm = 10;
     private static readonly TimeSpan AcceptanceWindow = TimeSpan.FromSeconds(30);
@@ -48,10 +48,12 @@ public partial class RideService(DashLaneContext db, TimeProvider clock)
 
     public async Task<DispatchResult?> DispatchAsync(int riderId, RideDispatchRequest request, CancellationToken ct)
     {
+        if (!await db.Members.AnyAsync(member => member.Id == riderId && member.DeletedUtc == null &&
+            member.OnboardingCompletedUtc != null && member.PhoneVerified && member.DocumentCheckDecision == "accept", ct))
+            return null;
         if (request.RequestId == Guid.Empty || request.Tier is not VehicleTier tier || !Enum.IsDefined(tier) ||
             request.DestinationLatitude is not >= -90 or not <= 90 ||
-            request.DestinationLongitude is not >= -180 or not <= 180 ||
-            !await db.Members.AnyAsync(member => member.Id == riderId, ct))
+            request.DestinationLongitude is not >= -180 or not <= 180)
             return null;
         // Microsoft.Data.Sqlite starts a non-deferred write transaction by default.
         // Take the writer lock before reading availability, including on timeout and acceptance.
@@ -126,6 +128,21 @@ public partial class RideService(DashLaneContext db, TimeProvider clock)
             return advanced == null ? null : Result(advanced);
         }
 
+        int? roadMinutes = null;
+        if (action == RideResponseAction.Accept)
+        {
+            var route = await db.RideBookings.AsNoTracking().Where(booking => booking.Id == id &&
+                    booking.PostedRideId == null && booking.Status == RideStatus.Requested &&
+                    booking.Driver != null && booking.Driver.MemberId == driverMemberId)
+                .Select(booking => new
+                {
+                    DriverLocation = new RideMapPoint(booking.Driver!.Latitude, booking.Driver.Longitude),
+                    Pickup = new RideMapPoint(booking.PickupLatitude, booking.PickupLongitude)
+                }).SingleOrDefaultAsync(ct);
+            if (route != null)
+                roadMinutes = (await locations.PickupEstimatesAsync([route.DriverLocation], route.Pickup, ct))[0];
+        }
+
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var ride = await db.RideBookings.Include(booking => booking.Driver)
             .SingleOrDefaultAsync(booking => booking.Id == id, ct);
@@ -133,6 +150,38 @@ public partial class RideService(DashLaneContext db, TimeProvider clock)
             return null;
 
         var now = clock.GetUtcNow().UtcDateTime;
+        if (ride.PostedRideId is Guid postedId)
+        {
+            if (action == RideResponseAction.Accept && ride.Status == RideStatus.Assigned)
+                return Result(ride);
+            if (ride.Status != RideStatus.Requested || ride.AcceptanceDeadlineUtc <= now ||
+                ride.AcceptanceDeadlineUtc == null || action is not (RideResponseAction.Accept or RideResponseAction.Decline))
+                return null;
+            var posted = await db.PostedRides.FindAsync([postedId], ct);
+            if (posted == null || posted.Status is not (PostedRideStatus.Active or PostedRideStatus.Scheduled) ||
+                posted.DepartureTime <= now) return null;
+
+            if (action == RideResponseAction.Accept)
+            {
+                var valid = await db.DriverProfiles.AnyAsync(driver => driver.Id == ride.DriverProfileId &&
+                    driver.LicenseVerified && driver.BackgroundCheckVerified && driver.Member.DocumentCheckDecision == "accept" &&
+                    driver.Member.PhoneVerified && driver.LicenseExpiry > DateOnly.FromDateTime(now) &&
+                    (driver.VerificationReviewedUtc != null || driver.Member.DocumentType == "Demo identity"), ct);
+                if (!valid) return null;
+                ride.Status = RideStatus.Assigned;
+                ride.AssignedUtc = now;
+                ride.PickupEtaUtc = posted.DepartureTime;
+                ride.AcceptanceDeadlineUtc = null;
+            }
+            else
+            {
+                EndPostedRequest(ride, posted, now, "DriverDeclined");
+            }
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+            return Result(ride);
+        }
+
         switch (action)
         {
             case RideResponseAction.Accept:
@@ -143,7 +192,7 @@ public partial class RideService(DashLaneContext db, TimeProvider clock)
                     return null;
                 ride.Status = RideStatus.Assigned;
                 ride.AssignedUtc = now;
-                ride.PickupEtaUtc = now.AddMinutes(PickupMinutes(ride, ride.Driver));
+                ride.PickupEtaUtc = now.AddMinutes(roadMinutes ?? PickupMinutes(ride, ride.Driver));
                 ride.AcceptanceDeadlineUtc = null;
                 break;
 
@@ -170,6 +219,7 @@ public partial class RideService(DashLaneContext db, TimeProvider clock)
     public async Task ExpireOffersAsync(CancellationToken ct)
     {
         var now = clock.GetUtcNow().UtcDateTime;
+        await DispatchScheduledAsync(now, ct);
         var expiredIds = await db.RideBookings.AsNoTracking()
             .Where(ride => ride.Status == RideStatus.Requested && ride.AcceptanceDeadlineUtc <= now)
             .Select(ride => ride.Id).ToListAsync(ct);
@@ -181,12 +231,38 @@ public partial class RideService(DashLaneContext db, TimeProvider clock)
                 .SingleAsync(ride => ride.Id == id, ct);
             if (ride.Status == RideStatus.Requested && ride.AcceptanceDeadlineUtc <= now)
             {
-                if (ride.Driver?.Availability == DriverAvailability.Dispatched)
-                    ride.Driver.Availability = DriverAvailability.Available;
+                if (ride.PostedRideId is Guid postedId)
+                {
+                    EndPostedRequest(ride, await db.PostedRides.FindAsync([postedId], ct), now, "DriverDidNotRespond");
+                }
+                else
+                {
+                    if (ride.Driver?.Availability == DriverAvailability.Dispatched)
+                        ride.Driver.Availability = DriverAvailability.Available;
+                    ride.Driver = null;
+                    ride.DriverProfileId = null;
+                    ride.DriverNote = null;
+                    await OfferNextAsync(ride, ct);
+                }
+                await db.SaveChangesAsync(ct);
+                await transaction.CommitAsync(ct);
+            }
+            db.ChangeTracker.Clear();
+        }
+    }
 
-                ride.Driver = null;
-                ride.DriverProfileId = null;
-                ride.DriverNote = null;
+    private async Task DispatchScheduledAsync(DateTime now, CancellationToken ct)
+    {
+        var due = await db.RideBookings.AsNoTracking().Where(booking => booking.PostedRideId == null &&
+            booking.Status == RideStatus.Requested && booking.ScheduledDepartureUtc <= now &&
+            booking.DriverProfileId == null && booking.AcceptanceDeadlineUtc == null)
+            .OrderBy(booking => booking.ScheduledDepartureUtc).Select(booking => booking.Id).Take(30).ToListAsync(ct);
+        foreach (var id in due)
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            var ride = await db.RideBookings.FindAsync([id], ct);
+            if (ride is { Status: RideStatus.Requested, DriverProfileId: null, AcceptanceDeadlineUtc: null })
+            {
                 await OfferNextAsync(ride, ct);
                 await db.SaveChangesAsync(ct);
                 await transaction.CommitAsync(ct);
@@ -227,8 +303,13 @@ public partial class RideService(DashLaneContext db, TimeProvider clock)
             return existing.RiderId == riderId ? new(existing.Id, null) : new(null, "This draft is unavailable.");
 
         var now = clock.GetUtcNow().UtcDateTime;
-        if (draft.Confirmation?.DriverId is not > 0 || (draft.PostedRideId == null && draft.ScheduledUtc > now))
-            return new(null, "Checkout requires a live driver and an immediate departure.");
+        if (!await db.Members.AnyAsync(member => member.Id == riderId && member.DeletedUtc == null &&
+            member.OnboardingCompletedUtc != null && member.PhoneVerified && member.DocumentCheckDecision == "accept", ct))
+            return new(null, "Complete your account, phone and identity verification before booking.");
+        var scheduledDispatch = draft.PostedRideId == null && draft.ScheduledUtc > now;
+        if (draft.Confirmation == null || draft.ScheduledUtc <= now ||
+            (!scheduledDispatch && draft.Confirmation.DriverId is not > 0))
+            return new(null, "Choose a current departure and a driver or scheduled dispatch.");
         if (input.Method is not ("Card" or "Wallet"))
             return new(null, "Choose a supported test payment method.");
 
@@ -246,7 +327,7 @@ public partial class RideService(DashLaneContext db, TimeProvider clock)
 
         var ride = new RideBooking
         {
-            PostedRideId = draft.PostedRideId, ScheduledDepartureUtc = draft.PostedRideId == null ? null : draft.ScheduledUtc,
+            PostedRideId = draft.PostedRideId, ScheduledDepartureUtc = draft.ScheduledUtc,
             PickupAddress = draft.Pickup.Address, DestinationAddress = draft.Destination.Address,
             Id = draft.Id, RiderId = riderId, Tier = draft.Quote.Tier, Status = RideStatus.Requested,
             PickupLatitude = draft.Pickup.Latitude, PickupLongitude = draft.Pickup.Longitude,
@@ -262,12 +343,15 @@ public partial class RideService(DashLaneContext db, TimeProvider clock)
         {
             var posted = await db.PostedRides.Include(p => p.Driver).Include(p => p.Vehicle).Include(p => p.Driver.Member)
                 .SingleOrDefaultAsync(p => p.Id == postedId, ct);
-            if (posted == null || posted.Driver.MemberId == riderId || !posted.AutoApproveRiders ||
+            if (posted == null || posted.Driver.MemberId == riderId ||
                 posted.Status is not (PostedRideStatus.Active or PostedRideStatus.Scheduled) || posted.DepartureTime <= now ||
                 posted.AvailableSeats < draft.Passengers || posted.DriverProfileId != draft.Confirmation.DriverId ||
                 posted.Vehicle.Tier != draft.Quote.Tier || posted.Vehicle.PassengerCapacity < draft.Passengers ||
                 (draft.RequiresWheelchairAccess && !posted.Vehicle.WheelchairAccessible) ||
                 !posted.Driver.LicenseVerified || !posted.Driver.BackgroundCheckVerified || !posted.Driver.Member.PhoneVerified ||
+                posted.Driver.Member.DocumentCheckDecision != "accept" ||
+                posted.Driver.LicenseExpiry is not DateOnly expiry || expiry <= DateOnly.FromDateTime(now) ||
+                (posted.Driver.VerificationReviewedUtc == null && posted.Driver.Member.DocumentType != "Demo identity") ||
                 posted.DepartureTime != draft.ScheduledUtc || FareSchedule.Money(posted.EstimatedPricePerSeat * draft.Passengers) != draft.Quote.Fare)
                 return new(null, "This listing, fare or seat availability changed. Return to Driver Match and select it again.");
             if (posted.OriginAddress != draft.Pickup.Address || posted.DestinationAddress != draft.Destination.Address ||
@@ -276,10 +360,19 @@ public partial class RideService(DashLaneContext db, TimeProvider clock)
                 return new(null, "This posted route changed. Return to Driver Match and select it again.");
             posted.AvailableSeats -= draft.Passengers;
             ride.Driver = posted.Driver; ride.DriverProfileId = posted.DriverProfileId;
-            ride.Status = RideStatus.Assigned; ride.AssignedUtc = now; ride.PickupEtaUtc = posted.DepartureTime;
+            if (posted.AutoApproveRiders)
+            {
+                ride.Status = RideStatus.Assigned;
+                ride.AssignedUtc = now;
+                ride.PickupEtaUtc = posted.DepartureTime;
+            }
+            else
+            {
+                ride.AcceptanceDeadlineUtc = posted.DepartureTime;
+            }
         }
-        else await OfferNextAsync(ride, ct, draft.Confirmation.DriverId);
-        if (ride.Driver == null)
+        else if (!scheduledDispatch) await OfferNextAsync(ride, ct, draft.Confirmation.DriverId);
+        if (!scheduledDispatch && ride.Driver == null)
             return new(null, "This driver is no longer available. Return to Driver & Details to choose another.");
         db.RideBookings.Add(ride);
         AddFareSnapshot(ride, draft.Quote, fare);
@@ -294,6 +387,16 @@ public partial class RideService(DashLaneContext db, TimeProvider clock)
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return new(ride.Id, null);
+    }
+
+    private static void EndPostedRequest(RideBooking ride, PostedRide? posted, DateTime now, string reason)
+    {
+        if (posted != null) posted.AvailableSeats += ride.Passengers;
+        ride.Status = RideStatus.Cancelled;
+        ride.CancelledUtc = now;
+        ride.CancellationReason = reason;
+        ride.CancellationFee = 0m;
+        ride.AcceptanceDeadlineUtc = null;
     }
 
     private async Task OfferNextAsync(RideBooking ride, CancellationToken ct, int? preferredDriverId = null)
@@ -352,11 +455,17 @@ public partial class RideService(DashLaneContext db, TimeProvider clock)
 
     private async Task<List<DriverProfile>> NearbyDriversAsync(double latitude, double longitude, CancellationToken ct)
     {
+        var now = clock.GetUtcNow().UtcDateTime;
+        var today = DateOnly.FromDateTime(now);
+        var freshSince = now.AddMinutes(-2);
         var minLatitude = latitude - .1;
         var maxLatitude = latitude + .1;
         var drivers = await db.DriverProfiles.AsNoTracking().Include(driver => driver.Vehicle).Include(driver => driver.Member)
             .Where(driver => driver.Availability == DriverAvailability.Available &&
                 driver.LicenseVerified && driver.BackgroundCheckVerified && driver.Member.PhoneVerified &&
+                driver.Member.DocumentCheckDecision == "accept" && driver.LicenseExpiry > today &&
+                ((driver.VerificationReviewedUtc != null && driver.LocationUpdatedUtc >= freshSince) ||
+                    driver.Member.DocumentType == "Demo identity") &&
                 driver.Vehicle != null && driver.Latitude >= minLatitude && driver.Latitude <= maxLatitude)
             .ToListAsync(ct);
 

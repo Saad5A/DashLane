@@ -11,6 +11,9 @@ public static class DatabaseInitializer
     private static readonly (string Name, string Type)[] AddedColumns =
     {
         ("GoogleSubjectId", "TEXT NULL"),
+        ("SessionVersion", "INTEGER NOT NULL DEFAULT 0"),
+        ("DeletedUtc", "TEXT NULL"),
+        ("EmergencyContactEmail", "TEXT NULL"),
         ("DocumentCheckDecision", "TEXT NULL"),
         ("DocumentCheckSummary", "TEXT NULL"),
         ("DocumentCheckId", "TEXT NULL"),
@@ -72,6 +75,8 @@ public static class DatabaseInitializer
                 ("DriverProfiles", "LicenseNumber", "TEXT"),
                 ("DriverProfiles", "LicenseExpiry", "TEXT"),
                 ("DriverProfiles", "LicenseDocumentUrl", "TEXT"),
+                ("DriverProfiles", "VerificationReviewedUtc", "TEXT"),
+                ("DriverProfiles", "LocationUpdatedUtc", "TEXT"),
                 ("RideBookings", "QuotedFare", "TEXT"),
                 ("RideBookings", "IncludedTax", "TEXT"),
                 ("RideBookings", "PickupInstructions", "TEXT"),
@@ -82,6 +87,11 @@ public static class DatabaseInitializer
                 ("RideBookings", "CompletedUtc", "TEXT"),
                 ("RideBookings", "CancelledUtc", "TEXT"),
                 ("RideBookings", "CancellationFee", "TEXT"),
+                ("TripIncidents", "AlertSentUtc", "TEXT"),
+                ("TripIncidents", "ContactEmail", "TEXT"),
+                ("TripIncidents", "ContactAlertSentUtc", "TEXT"),
+                ("TripIncidents", "ResolvedUtc", "TEXT"),
+                ("TripIncidents", "ResolvedByMemberId", "INTEGER"),
                 ("ReviewFeedback", "IsDriver", "INTEGER NOT NULL DEFAULT 0"),
                 ("PaymentTransactions", "Discount", "TEXT"),
                 ("Promotions", "EligibleRiderId", "INTEGER")

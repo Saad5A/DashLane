@@ -33,9 +33,7 @@
         <section class="legal-section">
             <h2>1. Scope</h2>
             <p>
-                This document covers the DashLane web application: account sign-up and sign-in, the five-step onboarding and verification flow, and the
-                public pages. The ride feed, booking, payments and member messaging are not built yet and are out of scope; this document will be updated
-                before they launch.
+                This document covers DashLane accounts, member and driver verification, listings, bookings, trip messaging, and safety reports. Checkout currently records simulated transactions.
             </p>
         </section>
 
@@ -64,7 +62,7 @@
             <h2>4. Authorization and access to member files</h2>
             <ul>
                 <li>All onboarding pages and file endpoints require an authenticated session.</li>
-                <li>Profile photos and ID documents are served only through controller actions that look up the <strong>signed-in member's own</strong> file; there is no URL that accepts another member's ID.</li>
+                <li>Identity documents are available to the submitting member and authorized staff. Driver licence files are stored outside the web root and are served through the authorized staff review page. Driver profile photos can appear in rider matching.</li>
                 <li>Document responses are sent with <code>Cache-Control: no-store</code> so browsers and proxies don't keep copies.</li>
                 <li>The order of setup steps is enforced on the server: a request for a later step, including a direct form submission, is redirected to the first unfinished step.</li>
             </ul>
@@ -135,10 +133,10 @@
             <p>We list these openly so members and reviewers can judge the current level of protection.</p>
             <ul>
                 <li>No rate limiting or account lockout on password sign-in yet.</li>
-                <li>No second sign-in factor beyond the verified phone number, and no self-serve password reset.</li>
+                <li>No second sign-in factor beyond the verified phone number, after sign-in credentials have been entered.</li>
                 <li>The database and uploads are not encrypted at the application level.</li>
                 <li>Uploads are validated by extension and size; file contents are not scanned for malware.</li>
-                <li>No audit log of administrative access, and no self-serve account deletion.</li>
+                <li>Operator document access and verification decisions are recorded in application logs.</li>
                 <li>No third-party security certification (such as SOC 2 or ISO/IEC 27001) has been obtained.</li>
             </ul>
         </section>

@@ -25,10 +25,11 @@ public class MembershipService
     /// <summary>Counts taken directly from the members table for the public landing page.</summary>
     public async Task<(int Members, int PhoneVerified, int DocumentsSubmitted, int Completed)> NetworkStatsAsync()
     {
-        var members = await _db.Members.CountAsync();
-        var phone = await _db.Members.CountAsync(m => m.PhoneVerified);
-        var documents = await _db.Members.CountAsync(m => m.DocumentFileName != null && m.DocumentFileName != "");
-        var completed = await _db.Members.CountAsync(m =>
+        var realMembers = _db.Members.Where(member => member.DeletedUtc == null && member.DocumentType != "Demo identity" && member.Email != "demo.rider@dashlane.local");
+        var members = await realMembers.CountAsync();
+        var phone = await realMembers.CountAsync(m => m.PhoneVerified);
+        var documents = await realMembers.CountAsync(m => m.DocumentFileName != null && m.DocumentFileName != "");
+        var completed = await realMembers.CountAsync(m =>
             m.OnboardingCompletedUtc != null && m.PhoneVerified && m.ProfileCompletedUtc != null &&
             m.DateOfBirth != null && m.DocumentFileName != null && m.DocumentFileName != "");
         return (members, phone, documents, completed);
@@ -175,7 +176,7 @@ public class MembershipService
 
         var directory = MemberDirectory(member.Id);
         Directory.CreateDirectory(directory);
-        var fileName = kind + extension;
+        var fileName = kind == "document" ? $"document-{Guid.NewGuid():N}{extension}" : kind + extension;
         var path = Path.Combine(directory, fileName);
         await using var stream = File.Create(path);
         await file.CopyToAsync(stream);
@@ -190,7 +191,7 @@ public class MembershipService
         }
 
         var path = Path.GetFullPath(Path.Combine(MemberDirectory(member.Id), fileName));
-        var root = Path.GetFullPath(MemberDirectory(member.Id));
+        var root = Path.GetFullPath(MemberDirectory(member.Id)) + Path.DirectorySeparatorChar;
         if (!path.StartsWith(root, StringComparison.Ordinal) || !File.Exists(path))
         {
             return null;
@@ -258,13 +259,14 @@ public class MembershipService
 
     public static void ClearDocumentCheck(Member member)
     {
+        member.OnboardingCompletedUtc = null;
         member.DocumentCheckDecision = null;
         member.DocumentCheckSummary = null;
         member.DocumentCheckId = null;
         member.DocumentCheckedUtc = null;
     }
 
-    private void DeleteMemberFile(Member member, string? fileName)
+    public void DeleteMemberFile(Member member, string? fileName)
     {
         var path = MemberFilePath(member, fileName);
         if (path != null && File.Exists(path))

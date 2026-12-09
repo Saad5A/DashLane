@@ -75,9 +75,9 @@ public class DriverApiController(DriverService drivers, RideService rides, Membe
         if (await CurrentMemberIdAsync() is not int memberId)
             return Unauthorized();
 
-        var result = await drivers.ToggleAvailabilityAsync(memberId, request.Online, ct);
+        var result = await drivers.ToggleAvailabilityAsync(memberId, request, ct);
         return result == null
-            ? BadRequest(new { message = "Complete driver onboarding before going online." })
+            ? BadRequest(new { message = "Going online requires an approved driver profile and a current location." })
             : Ok(result);
     }
 
@@ -100,10 +100,13 @@ public class DriverApiController(DriverService drivers, RideService rides, Membe
     [HttpPost("simulate-request")]
     [ValidateAntiForgeryToken]
     public async Task<ActionResult<IncomingRiderRequestView>> SimulateRequest(SimulateRequestInput input,
+        [FromServices] IWebHostEnvironment environment, [FromServices] IConfiguration configuration,
         CancellationToken ct)
     {
         if (await CurrentMemberIdAsync() is not int memberId)
             return Unauthorized();
+        if (!environment.IsDevelopment() || !configuration.GetValue<bool>("Demo:Enabled"))
+            return NotFound();
         if (input.PostedRideId == Guid.Empty)
             return BadRequest(new { message = "A posted ride id is required." });
 
@@ -114,14 +117,14 @@ public class DriverApiController(DriverService drivers, RideService rides, Membe
     }
 
     [HttpGet("pending-request")]
-    public async Task<ActionResult<IncomingRiderRequestView?>> PendingRequest(CancellationToken ct)
+    public async Task<ActionResult<IncomingRiderRequestView?>> PendingRequest(Guid? postedRideId, CancellationToken ct)
     {
         if (await CurrentMemberIdAsync() is not int memberId)
             return Unauthorized();
         var driver = await drivers.FindByMemberAsync(memberId, ct);
         if (driver == null)
             return Ok(null);
-        return Ok(await drivers.FindPendingRequestAsync(driver.Id, ct));
+        return Ok(await drivers.FindPendingRequestAsync(driver.Id, ct, postedRideId));
     }
 
     [HttpPost("rides")]

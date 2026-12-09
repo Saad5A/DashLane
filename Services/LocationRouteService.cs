@@ -6,19 +6,49 @@ using Microsoft.Extensions.Caching.Memory;
 namespace DashLane.Services;
 
 /// <summary>Never trusts client distance or duration. OSRM failure uses a server-side estimate.</summary>
-public class LocationRouteService(IHttpClientFactory clients, IMemoryCache cache, IHostEnvironment environment)
+public class LocationRouteService(IHttpClientFactory clients, IMemoryCache cache, IConfiguration configuration)
 {
-    /// <summary>
-    /// The public OSRM server only offers TLS 1.3, which .NET 8 cannot negotiate on macOS.
-    /// Local development retries over plain HTTP; production hosts (Linux/Windows) keep HTTPS.
-    /// </summary>
-    private async Task<HttpResponseMessage> GetRouteAsync(string query, CancellationToken ct)
+    private Task<HttpResponseMessage> GetRouteAsync(string query, CancellationToken ct)
     {
-        var client = clients.CreateClient("routing");
-        try { return await client.GetAsync("https://router.project-osrm.org" + query, ct); }
-        catch (HttpRequestException ex) when (environment.IsDevelopment() &&
-            ex.InnerException is System.Security.Authentication.AuthenticationException)
-        { return await client.GetAsync("http://router.project-osrm.org" + query, ct); }
+        var endpoint = configuration["Routing:BaseUrl"] ?? "https://router.project-osrm.org";
+        if (!Uri.TryCreate(endpoint, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+            throw new InvalidOperationException("Routing requires an HTTPS endpoint.");
+        return clients.CreateClient("routing").GetAsync(endpoint.TrimEnd('/') + query, ct);
+    }
+
+    public async Task<int?[]> PickupEstimatesAsync(IReadOnlyList<RideMapPoint> drivers, RideMapPoint pickup,
+        CancellationToken ct)
+    {
+        if (drivers.Count == 0) return [];
+        var coordinates = string.Join(";", drivers.Append(pickup)
+            .Select(point => FormattableString.Invariant($"{point.Longitude:F5},{point.Latitude:F5}")));
+        var indices = string.Join(";", Enumerable.Range(0, drivers.Count));
+        var key = $"pickup-estimates:{coordinates}";
+        if (cache.TryGetValue<int?[]>(key, out var saved) && saved != null) return saved;
+        var estimates = new int?[drivers.Count];
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(2));
+            using var response = await GetRouteAsync($"/table/v1/driving/{coordinates}?sources={indices}&destinations={drivers.Count}", timeout.Token);
+            response.EnsureSuccessStatusCode();
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(timeout.Token));
+            var rows = json.RootElement.GetProperty("durations");
+            for (var i = 0; i < Math.Min(rows.GetArrayLength(), estimates.Length); i++)
+            {
+                var duration = rows[i][0];
+                if (duration.ValueKind == JsonValueKind.Number && duration.TryGetDouble(out var seconds) &&
+                    seconds is >= 0 and <= 86400)
+                    estimates[i] = Math.Max(1, (int)Math.Ceiling(seconds / 60));
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException or
+            InvalidOperationException or KeyNotFoundException or IndexOutOfRangeException)
+        {
+            ct.ThrowIfCancellationRequested();
+        }
+        cache.Set(key, estimates, TimeSpan.FromSeconds(30));
+        return estimates;
     }
 
     public static RidePlace Resolve(string? id, string? address, double? latitude, double? longitude)
