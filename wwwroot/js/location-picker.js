@@ -56,10 +56,22 @@
         shell.classList.add('location-field');
         input.setAttribute('role', 'combobox'); input.setAttribute('aria-autocomplete', 'list'); input.setAttribute('aria-expanded', 'false');
         const menu = document.createElement('div'); menu.className = 'location-results'; menu.hidden = true;
-        menu.id = 'locations-' + Math.random().toString(36).slice(2); menu.setAttribute('role', 'listbox'); input.setAttribute('aria-controls', menu.id); shell.append(menu);
+        menu.id = 'locations-' + Math.random().toString(36).slice(2); menu.setAttribute('role', 'listbox'); input.setAttribute('aria-controls', menu.id);
+        document.body.append(menu);
         let timer, searchController, serial = 0, selected = -1, buttons = [];
         const close = () => { menu.hidden = true; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); };
-        const open = () => { menu.hidden = false; input.setAttribute('aria-expanded', 'true'); selected = -1; };
+        const placeMenu = () => {
+            if (menu.hidden) return;
+            const box = input.getBoundingClientRect(), gap = 8;
+            const below = window.innerHeight - box.bottom - gap, above = box.top - gap;
+            const flip = below < 200 && above > below;
+            menu.style.left = Math.max(8, box.left) + 'px';
+            menu.style.width = Math.max(160, box.width) + 'px';
+            menu.style.maxHeight = Math.min(330, Math.max(120, flip ? above : below)) + 'px';
+            if (flip) { menu.style.top = 'auto'; menu.style.bottom = (window.innerHeight - box.top + gap) + 'px'; }
+            else { menu.style.bottom = 'auto'; menu.style.top = (box.bottom + gap) + 'px'; }
+        };
+        const open = () => { menu.hidden = false; input.setAttribute('aria-expanded', 'true'); selected = -1; placeMenu(); };
         const add = (title, detail, action) => {
             const button = document.createElement('button'); button.type = 'button'; button.setAttribute('role', 'option'); button.tabIndex = -1;
             button.id = menu.id + '-' + buttons.length;
@@ -68,35 +80,64 @@
             button.addEventListener('click', () => { ++serial; searchController?.abort(); close(); action(); });
             menu.append(button); buttons.push(button);
         };
-        function populate(items, local = false) {
+        const note = text => { const node = document.createElement('small'); node.className = 'location-attribution'; node.textContent = text; menu.append(node); };
+        const hubsFor = query => {
+            const q = query.trim().toLowerCase();
+            return data.places.map(p => ({ id: p.id, name: p.name, address: `${p.name}, ${p.address}`, context: p.address, latitude: p.latitude, longitude: p.longitude }))
+                .filter(p => !q || `${p.name} ${p.address} ${p.context}`.toLowerCase().includes(q));
+        };
+        function render(query, remote = [], searching = false) {
+            const q = (query || '').trim();
+            const merged = []; const seen = new Set();
+            for (const place of [...hubsFor(q), ...remote]) {
+                const key = `${(place.latitude || 0).toFixed(4)}|${(place.longitude || 0).toFixed(4)}`;
+                if (seen.has(key)) continue; seen.add(key); merged.push(place);
+            }
             menu.replaceChildren(); buttons = []; open();
-            if (isOrigin && local) add('Use current location', 'Use your device location with your permission', () => {
+            if (isOrigin && !q) add('Use current location', 'Use your device location with your permission', () => {
                 if (!navigator.geolocation) { status.textContent = 'Location is unavailable. Search an address instead.'; return; }
                 navigator.geolocation.getCurrentPosition(p => reverse('origin', p.coords.latitude, p.coords.longitude), () => { status.textContent = 'Location permission denied or unavailable. Search an address instead.'; }, { timeout: 12000 });
             });
-            items.forEach(p => add(p.name || p.address, p.context || p.address, () => { input.value = p.address; onPick(p); }));
-            const attribution = document.createElement('small'); attribution.className = 'location-attribution'; attribution.textContent = 'Address data © OpenStreetMap contributors'; menu.append(attribution);
+            if (!q) note('Type to search any address');
+            merged.forEach(p => add(p.name || p.address, p.context || p.address, () => { input.value = p.address; onPick(p); }));
+            if (searching) note('Searching addresses…');
+            else if (q && !merged.length) add('No results', 'Try another address or choose a point on the map', () => input.focus());
+            note('Address data © OpenStreetMap contributors');
+            placeMenu();
         }
-        function hubs() { populate(data.places.map(p => ({ id: p.id, name: p.name, address: `${p.name}, ${p.address}`, context: p.address, latitude: p.latitude, longitude: p.longitude })), true); }
-        async function search(fallback = false) {
+        async function search() {
             const query = input.value.trim(), current = ++serial;
             searchController?.abort(); searchController = new AbortController();
-            if (query.length < 2) { hubs(); return; }
+            if (query.length < 1) { render(''); return; }
+            render(query, [], query.length >= 2);
+            if (query.length < 2) return;
             try {
-                const response = await fetch('/locations/search?' + new URLSearchParams({ query, fallback }), { signal: searchController.signal });
+                const params = new URLSearchParams({ query });
+                let response = await fetch('/locations/search?' + params, { signal: searchController.signal });
                 if (!response.ok) throw Error('Search failed');
-                const items = await response.json();
+                let items = await response.json();
                 if (current !== serial) return;
-                populate(items);
-                if (!items.length && !fallback) add('Search with OpenStreetMap', 'Explicit fallback search', () => search(true));
-                if (!items.length && fallback) add('No results', 'Try another address or choose a point on the map', () => input.focus());
+                if (!Array.isArray(items)) items = [];
+                if (!items.length) {
+                    params.set('fallback', 'true');
+                    response = await fetch('/locations/search?' + params, { signal: searchController.signal });
+                    items = response.ok ? await response.json() : [];
+                    if (!Array.isArray(items)) items = [];
+                }
+                if (current !== serial) return;
+                render(query, items, false);
             } catch (error) {
                 if (error.name === 'AbortError' || current !== serial) return;
-                populate([]); add('Search with OpenStreetMap', 'Search provider unavailable; try fallback', () => search(true));
+                render(query, [], false);
+                if (!buttons.length) add('No results', 'Address search is unavailable. Try again or pick a point on the map', () => input.focus());
             }
         }
-        input.addEventListener('focus', () => { if (!input.value.trim()) hubs(); });
-        input.addEventListener('input', () => { ++serial; searchController?.abort(); clearTimeout(timer); onEdit(); timer = setTimeout(() => search(), 300); });
+        input.addEventListener('focus', () => render(input.value));
+        input.addEventListener('input', () => {
+            ++serial; searchController?.abort(); clearTimeout(timer); onEdit();
+            render(input.value, [], input.value.trim().length >= 2);
+            timer = setTimeout(() => search(), 200);
+        });
         input.addEventListener('keydown', event => {
             if (event.key === 'Escape') { ++serial; searchController?.abort(); close(); return; }
             if (menu.hidden) return;
@@ -107,8 +148,15 @@
                 input.setAttribute('aria-activedescendant', buttons[selected].id); buttons[selected].scrollIntoView({ block: 'nearest' });
             } else if (event.key === 'Enter') { event.preventDefault(); if (selected >= 0) buttons[selected].click(); else if (buttons.length) buttons[0].click(); }
         });
-        document.addEventListener('click', e => { if (!shell.contains(e.target)) close(); });
-        input.addEventListener('blur', () => setTimeout(close, 150));
+        const outside = event => {
+            const t = event.target;
+            if (shell.contains(t) || menu.contains(t)) return;
+            if ([...(input.labels || [])].some(label => label.contains(t))) return;
+            close();
+        };
+        document.addEventListener('pointerdown', outside);
+        window.addEventListener('scroll', placeMenu, true);
+        window.addEventListener('resize', placeMenu);
     }
     ['origin', 'destination'].forEach(side => {
         const cap = side === 'origin' ? 'Origin' : 'Destination', input = field(cap + 'Address');

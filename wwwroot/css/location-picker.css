@@ -1,7 +1,7 @@
 .location-field { position:relative; min-width:0; }
 .rider-workflow .location-input { width:100%; height:48px; padding:0 16px; border:1px solid var(--line-2); border-radius:999px; background:var(--surface); color:var(--text); font:inherit; box-sizing:border-box; }
 .rider-workflow .location-input:focus { outline:2px solid var(--accent-line); outline-offset:2px; }
-.location-results { position:absolute; left:0; right:0; top:calc(100% + 8px); background:var(--surface,#fff); border:1px solid var(--line-2); border-top:3px solid var(--accent); border-radius:var(--r-lg); padding:6px; box-shadow:var(--lift); z-index:1100; max-height:330px; overflow-y:auto; }
+.location-results { position:fixed; z-index:4000; background:var(--surface,#fff); border:1px solid var(--line-2); border-top:3px solid var(--accent); border-radius:var(--r-lg); padding:6px; box-shadow:var(--lift); max-height:330px; overflow-y:auto; }
 .location-results[hidden] { display:none; }
 .location-results button { width:100%; border:0; border-radius:var(--r-sm); text-align:left; padding:12px; background:transparent; color:var(--text); display:grid; gap:4px; cursor:pointer; }
 .location-results button:hover,.location-results button[aria-selected=true] { background:var(--accent-soft); }
@@ -14,7 +14,9 @@
 .location-pin span::before { content:""; position:absolute; inset:0; z-index:-1; box-sizing:border-box; border-radius:50% 50% 50% 0; transform:rotate(-45deg); background:#121110; border:2.5px solid #fff; }
 .location-pin--destination span { color:#1f1500; }
 .location-pin--destination span::before { background:#ffbd21; }
-.post-route-card,.post-stops-list,.post-stop-row,.post-stop-fields,.ride-stop { overflow:visible !important; }
+.post-route-card,.post-stops-list,.post-stop-row,.post-stop-fields,.ride-stop,
+.rider-workflow .ride-card:has(.location-field),
+.ride-card:has(.location-field) { overflow:visible !important; }
 .post-map-help,.ride-help { overflow-wrap:anywhere; }
 .trip-return-card { margin-top:20px; }
 .location-field input[type=hidden] { display:none; }
