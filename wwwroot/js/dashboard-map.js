@@ -33,7 +33,7 @@
     })).then(() => {
         const all = [...routes.values()];
         if (!all.length) return;
-        all.forEach(points => L.polyline(points, { color: '#121110', weight: 3, opacity: .16, lineCap: 'round', interactive: false }).addTo(map));
+        all.forEach(points => L.polyline(points, { color: '#0b0b0a', weight: 3, opacity: .22, lineCap: 'round', interactive: false }).addTo(map));
         map.fitBounds(L.latLngBounds(all.flat()), { padding: [28, 28] });
         element.dataset.ready = 'true';
         select(rows[0], true);

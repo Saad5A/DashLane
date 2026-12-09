@@ -18,7 +18,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - DashLane</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/fonts.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/scroll.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/DashLane.styles.css" asp-append-version="true" />
     @await RenderSectionAsync("Styles", required: false)
     @if (isDriver) { <script src="~/js/driver-map-controls.js" asp-append-version="true" defer></script> }
@@ -87,6 +89,7 @@
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="~/js/scroll.js" asp-append-version="true"></script>
     @if (User.Identity?.IsAuthenticated == true)
     {
         <div class="dl-toasts" data-toasts aria-live="polite"></div>

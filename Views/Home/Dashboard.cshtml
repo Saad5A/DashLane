@@ -52,35 +52,32 @@
         </section>
     }
 
-    <section class="dash-hero-band" aria-labelledby="welcome-title">
-        <svg class="dash-hero-art" viewBox="0 0 640 260" preserveAspectRatio="none" aria-hidden="true">
-            <path class="dash-road-bed" d="M-20 236 C 120 228, 170 150, 300 160 S 470 230, 560 150 S 640 60, 700 70" />
-            <path class="dash-road-line" d="M-20 236 C 120 228, 170 150, 300 160 S 470 230, 560 150 S 640 60, 700 70" />
-        </svg>
+    <section class="dash-hero-band" aria-labelledby="welcome-title" data-scroll-reveal>
         <div class="dash-hero-main">
+            <p class="dash-brand-mark" aria-hidden="true">DashLane</p>
             <p class="dash-eyebrow">@greeting, @firstName</p>
-            <h1 id="welcome-title" title="@Model.FullName">Where to today?</h1>
-            <p class="dash-intro">Upfront fares, verified drivers, and a chat with your driver the moment they accept.</p>
+            <h1 id="welcome-title" title="@Model.FullName">Where to?</h1>
+            <p class="dash-intro">Upfront fares. Verified drivers. Message them the second they accept.</p>
             <a class="dash-search" asp-controller="Rides" asp-action="Request">
                 <span class="dash-search-stops">
                     <span class="dash-search-stop"><i class="dash-stop-a" aria-hidden="true"></i>Pickup location</span>
                     <span class="dash-search-stop is-dest"><i class="dash-stop-b" aria-hidden="true"></i>Where are you headed?</span>
                 </span>
-                <span class="dash-search-go" aria-hidden="true">@Icon.Get("search", 18)</span>
+                <span class="dash-search-go" aria-hidden="true">@Icon.Get("arrow-right", 18)</span>
             </a>
-            <div class="dash-chips" aria-label="Quick destinations">
+            <nav class="dash-chips" aria-label="Quick destinations">
                 @foreach (var place in quickPlaces)
                 {
-                    <a class="dash-chip" asp-controller="Rides" asp-action="Request" asp-route-to="@place.Id">@Icon.Get("map-pin", 14) @place.Name</a>
+                    <a class="dash-chip" asp-controller="Rides" asp-action="Request" asp-route-to="@place.Id">@place.Name</a>
                 }
-            </div>
+            </nav>
         </div>
         <aside class="dash-routes" aria-labelledby="routes-title">
             <div class="dash-routes-map" id="dash-routes-map" aria-hidden="true"></div>
             <div class="dash-routes-panel">
                 <div class="dash-routes-head">
                     <h2 id="routes-title">Popular routes</h2>
-                    <span class="dash-live-dot">Upfront · Standard</span>
+                    <span class="dash-live-dot">Live estimates</span>
                 </div>
                 <ol>
                     @for (var i = 0; i < popular.Count; i++)
@@ -95,28 +92,27 @@
                         </li>
                     }
                 </ol>
-                <p class="dash-routes-note">@Icon.Get("lock", 12) Road-distance estimates. Your exact fare locks before you book.</p>
+                <p class="dash-routes-note">Road distance. Fare locks when you book.</p>
             </div>
         </aside>
     </section>
 
     <div class="dash-status-row">
-        <ul class="dash-badges" aria-label="Account checks">
-            <li class="dash-badge @(Model.IsPhoneVerified ? "is-ok" : "is-pending")">@Icon.Get(Model.IsPhoneVerified ? "check" : "clock", 13)@(Model.IsPhoneVerified ? "Phone verified" : "Phone not verified")</li>
-            <li class="dash-badge @(Model.ProfilePhotoUrl != null ? "is-ok" : "is-pending")">@Icon.Get(Model.ProfilePhotoUrl != null ? "check" : "clock", 13)@(Model.ProfilePhotoUrl != null ? "Profile photo" : "Profile photo missing")</li>
-            <li class="dash-badge @(Model.IsIdVerified ? "is-ok" : "is-pending")">@Icon.Get(Model.IsIdVerified ? "check" : "clock", 13)@(Model.IsIdVerified ? "ID verified" : "ID in review")</li>
-            <li class="dash-badge @(Model.IsAgeVerified ? "is-ok" : "is-pending")">@Icon.Get(Model.IsAgeVerified ? "check" : "clock", 13)@(Model.IsAgeVerified ? "18+ confirmed" : "Age not confirmed")</li>
-            <li class="dash-badge">@(Model.RatingCount > 0 ? $"★ {Model.AverageRating.ToString("0.00")} · {Model.RatingCount} ratings" : "No ratings yet")</li>
-        </ul>
+        <p class="dash-status-line" aria-label="Account checks">
+            <span class="@(Model.IsPhoneVerified ? "is-ok" : "is-pending")">@(Model.IsPhoneVerified ? "Phone verified" : "Phone needed")</span>
+            <span class="@(Model.ProfilePhotoUrl != null ? "is-ok" : "is-pending")">@(Model.ProfilePhotoUrl != null ? "Photo on file" : "Add photo")</span>
+            <span class="@(Model.IsIdVerified ? "is-ok" : "is-pending")">@(Model.IsIdVerified ? "ID verified" : "ID in review")</span>
+            <span>@(Model.RatingCount > 0 ? $"{Model.AverageRating.ToString("0.00")} · {Model.RatingCount} ratings" : "No ratings yet")</span>
+        </p>
         <p class="dash-prefs">
-            <span>@Icon.Get("map-pin", 13) @(string.IsNullOrWhiteSpace(Model.HomeCity) ? "No home city" : Model.HomeCity)</span>
-            <span>@Icon.Get("languages", 13) @Model.LanguagePreference</span>
-            <a asp-controller="Home" asp-action="AboutYou">Manage profile →</a>
+            <span>@(string.IsNullOrWhiteSpace(Model.HomeCity) ? "No home city" : Model.HomeCity)</span>
+            <span>@Model.LanguagePreference</span>
+            <a asp-controller="Home" asp-action="AboutYou">Manage profile</a>
         </p>
     </div>
 
     <div class="dash-actions">
-        <section class="dash-card dash-hero" aria-labelledby="rider-title">
+        <section class="dash-card dash-hero" aria-labelledby="rider-title" data-scroll-reveal>
             <div class="dash-card-top"><span class="tag tag-accent">Rider service</span><span class="dash-caption">Your route. Your ride.</span></div>
             <h2 id="rider-title">Request a ride.<br />Leave the rest to us.</h2>
             <p>Compare vehicle tiers and confirm your upfront fare before booking. Your confirmed price stays locked.</p>
@@ -136,7 +132,7 @@
             </div>
             <a class="btn btn-primary btn-lg dash-cta" asp-controller="Rides" asp-action="Request">Request a Ride <span aria-hidden="true">→</span></a>
         </section>
-        <section class="dash-card dash-hero dash-driver @(Model.HasRegisteredVehicle ? "dash-driver-registered" : "dash-driver-setup")" aria-labelledby="driver-title">
+        <section class="dash-card dash-hero dash-driver @(Model.HasRegisteredVehicle ? "dash-driver-registered" : "dash-driver-setup")" aria-labelledby="driver-title" data-scroll-reveal data-scroll-reveal-delay="1">
             <div class="dash-card-top"><span class="tag">Driver service</span><span class="dash-caption">Share the road.</span></div>
             <h2 id="driver-title">Post a ride.<br />Make the journey count.</h2>
             <p>Share your route, add pickups along the way, and set the available seats for your next commute.</p>
@@ -166,7 +162,7 @@
     </div>
 
     <div class="dash-snapshot">
-        <section class="dash-card" aria-labelledby="recent-title">
+        <section class="dash-card" aria-labelledby="recent-title" data-scroll-reveal>
             <h2 class="dash-section-title" id="recent-title">Recent Trips &amp; Receipts</h2>
             <a class="dash-text-link" asp-controller="Home" asp-action="Activity">View all activity →</a>
             @if (Model.RecentTrips.Count == 0)
@@ -183,7 +179,7 @@
                 </tbody></table></div>
             }
         </section>
-        <section class="dash-card" aria-labelledby="fares-title">
+        <section class="dash-card" aria-labelledby="fares-title" data-scroll-reveal data-scroll-reveal-delay="1">
             <h2 class="dash-section-title" id="fares-title">How fares work</h2>
             <dl class="dash-fare-math">
                 <div><dt>Base</dt><dd>@standard.BaseFee.ToString("C", cad)</dd></div>
@@ -194,7 +190,7 @@
             <p class="dash-caption">Standard rates, HST included. Busy times add at most @FareSchedule.MaxSurge.ToString("0.0")×, always shown before you book. Wheelchair-accessible rides cost the same as Standard.</p>
             <a class="dash-text-link" asp-controller="Rides" asp-action="Policy">Full fare policy →</a>
         </section>
-        <section class="dash-card" aria-labelledby="guarantee-title">
+        <section class="dash-card" aria-labelledby="guarantee-title" data-scroll-reveal data-scroll-reveal-delay="2">
             <h2 class="dash-section-title" id="guarantee-title">The DashLane Guarantee</h2>
             <ul class="dash-guarantees"><li><strong>2-minute free cancellation</strong><p>Cancel free before assignment or within 2 minutes of assignment. See the policy for late-driver exceptions and fees.</p></li><li><strong>Upfront fare lock</strong><p>The fare you confirm stays locked on your booking.</p></li><li><strong>Support along the way</strong><p>Find trip tools, community standards, and guidance in our Help Centre.</p></li></ul>
             <div class="dash-policy-links"><a asp-controller="Rides" asp-action="Policy">Fare &amp; cancellation policy →</a><a asp-controller="Home" asp-action="Help">Help Centre →</a></div>

@@ -1,19 +1,18 @@
-﻿@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap');
-
-/* Dashboard account tokens applied only to the Request a Ride flow. */
-body:has(.rider-workflow) { background: #FBFBFA; font-family: "Geist", system-ui, sans-serif; }
+﻿/* Ride workflows inherit the asphalt + lane-paint system. */
+body:has(.rider-workflow) { background: #f5f5f3; font-family: "Geist", system-ui, sans-serif; }
 .rider-workflow {
-    --bg: #FBFBFA; --bg-raised: #ffffff; --surface: #ffffff; --surface-2: #f4f3ef; --surface-3: #eceae4;
-    --line: rgba(20,18,12,.07); --line-2: rgba(20,18,12,.11); --line-3: rgba(20,18,12,.2);
-    --text: #121110; --text-2: #57544d; --text-3: #8b877e;
-    --accent: #ffbd21; --accent-2: #ffcb52; --accent-ink: #1f1500; --accent-text: #a85b00;
-    --accent-soft: rgba(255,176,0,.14); --accent-line: rgba(214,140,0,.45);
-    --ok: #15803d; --ok-soft: rgba(34,197,94,.12); --err: #c2410c; --err-soft: rgba(234,88,12,.08);
-    --r: 10px; --r-sm: 8px; --r-lg: 14px; --r-xl: 20px;
+    --bg: #f5f5f3; --bg-raised: #ffffff; --surface: #ffffff; --surface-2: #efefed; --surface-3: #e3e3df;
+    --line: rgba(11,11,10,.08); --line-2: rgba(11,11,10,.13); --line-3: rgba(11,11,10,.24);
+    --text: #0b0b0a; --text-2: #5a5a55; --text-3: #8b8b85;
+    --accent: #f5b800; --accent-2: #ffc933; --accent-ink: #161200; --accent-text: #8a5a00;
+    --accent-soft: rgba(245,184,0,.14); --accent-line: rgba(180,120,0,.5);
+    --ok: #166534; --ok-soft: rgba(22,163,74,.12); --err: #b42318; --err-soft: rgba(180,35,24,.08);
+    --r: 8px; --r-sm: 6px; --r-lg: 12px; --r-xl: 14px;
+    --display: "Syne", "Geist", ui-sans-serif, system-ui, sans-serif;
     --sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
     --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
-    --edge: inset 0 1px 0 0 rgba(255,255,255,.9);
-    --lift: 0 1px 2px rgba(20,18,12,.04), 0 12px 32px -16px rgba(20,18,12,.18);
+    --edge: none;
+    --lift: none;
     --ride-primary: var(--text); --ride-hover: #2a2825; --ride-tint: var(--accent-soft); --ride-selected: var(--surface-3);
     --ride-border: var(--line-2); --ride-ink: var(--text); --ride-muted: var(--text-2);
     --ride-canvas: var(--bg); --ride-card: var(--surface); --ride-field: var(--surface-2); --ride-track: var(--surface-2);
@@ -26,7 +25,7 @@ body:has(.rider-workflow) { background: #FBFBFA; font-family: "Geist", system-ui
 }
 .rider-workflow *, .rider-workflow *::before, .rider-workflow *::after { box-sizing: border-box; }
 .rider-workflow [hidden] { display: none !important; }
-.rider-workflow h1, .rider-workflow h2, .rider-workflow h3, .rider-workflow legend { font-family: "Manrope", "Geist", sans-serif; font-weight: 800; color: var(--ride-ink); }
+.rider-workflow h1, .rider-workflow h2, .rider-workflow h3, .rider-workflow legend { font-family: var(--display), "Geist", sans-serif; font-weight: 700; color: var(--ride-ink); }
 .rider-workflow h1 { font-size: clamp(1.75rem, 4vw, 2.5rem); line-height: 1.15; letter-spacing: -.04em; margin: 8px 0 12px; }
 .rider-workflow h2, .rider-workflow legend { font-size: 1.1rem; margin: 0; line-height: 1.4; }
 .rider-workflow h3 { font-size: 15px; margin: 0; }
@@ -53,7 +52,7 @@ body:has(.rider-workflow) { background: #FBFBFA; font-family: "Geist", system-ui
 .ride-muted, .ride-help { color: var(--ride-muted); }
 .ride-help { font-size: 12px; line-height: 1.55; }
 .trip-status-booking { font: 11px "Geist Mono", monospace; overflow-wrap: anywhere; }
-.ride-chip { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 5px 10px; background: var(--ride-tint); color: var(--accent-text); font-size: 11px; font-weight: 600; }
+.ride-chip { display: inline-flex; align-items: center; gap: 5px; border-radius: var(--r-xs); padding: 5px 10px; background: var(--ride-tint); color: var(--accent-text); font-size: 11px; font-weight: 600; }
 .ride-chip.is-ok { background: var(--ride-ok-bg); color: var(--ride-ok-ink); }
 .ride-chip.is-warning { background: var(--ride-warn-bg); color: var(--ride-warn-ink); }
 .ride-chip.is-danger { background: var(--ride-danger-bg); color: var(--ride-danger-ink); }
@@ -66,7 +65,8 @@ body:has(.rider-workflow) { background: #FBFBFA; font-family: "Geist", system-ui
 .rider-workflow .ride-input:focus, .rider-workflow .confirm-field:focus { outline: 0; border-color: var(--ride-primary); box-shadow: 0 0 0 3px var(--ride-selected); }
 .ride-check { display: flex; align-items: flex-start; gap: 10px; font-size: 13px; }
 .ride-check input { margin-top: 3px; }
-.ride-primary, .confirm-button, .ride-secondary { display: inline-flex; justify-content: center; align-items: center; gap: 8px; min-height: 46px; padding: 10px 20px; border: 1px solid transparent; border-radius: 999px; font-weight: 700; text-decoration: none; cursor: pointer; transition: background .15s, box-shadow .15s; }
+.ride-primary, .confirm-button, .ride-secondary { display: inline-flex; justify-content: center; align-items: center; gap: 8px; min-height: 46px; padding: 10px 20px; border: 1px solid transparent; border-radius: var(--r); font-weight: 600; text-decoration: none; cursor: pointer; transition: background .15s, transform 160ms cubic-bezier(.23,1,.32,1); }
+.ride-primary:active, .confirm-button:active, .ride-secondary:active { transform: scale(.98); }
 .ride-primary { width: 100%; background: var(--ride-primary); color: var(--ride-card); }
 .ride-primary:hover:not(:disabled) { background: var(--ride-hover); }
 .confirm-button, .ride-secondary { color: var(--ride-primary); border-color: var(--ride-border); background: var(--ride-card); font-size: 12px; min-height: 38px; padding: 8px 14px; }
@@ -84,7 +84,7 @@ body:has(.rider-workflow) { background: #FBFBFA; font-family: "Geist", system-ui
 .ride-breakdown dt { font-weight: 400; color: var(--ride-muted); font-size: 12px; }
 .ride-breakdown dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
 .ride-breakdown .ride-total { border-top: 1px solid var(--ride-border); padding-top: 16px; margin-top: 4px; }
-.ride-total dd { font-size: 28px; font-family: "Manrope", sans-serif; letter-spacing: -.04em; color: var(--ride-primary); }
+.ride-total dd { font-size: 28px; font-family: var(--display), var(--sans); letter-spacing: -.04em; color: var(--ride-primary); }
 .ride-route-summary { padding: 14px; display: grid; gap: 8px; border: 1px solid var(--ride-border); border-radius: 14px; background: var(--ride-field); }
 .ride-route-summary p { display: flex; align-items: center; gap: 8px; font-size: 12px; }
 .ride-map { padding: 10px; background: var(--ride-tint); border-radius: 16px; overflow: hidden; color: var(--ride-primary); }
@@ -103,21 +103,21 @@ body:has(.rider-workflow) { background: #FBFBFA; font-family: "Geist", system-ui
 
 /* Editorial geometry and elevation shared with the member homepage. */
 body:has(.rider-workflow) > .container { max-width: 1200px; }
-body:has(.rider-workflow) > footer.footer { position: static; margin-top: 48px; padding-block: 24px; line-height: 1.5; background: #f4f3ef; }
+body:has(.rider-workflow) > footer.footer { position: static; margin-top: 48px; padding-block: 24px; line-height: 1.5; background: transparent; }
 .rider-workflow .ride-card { overflow: hidden; }
 .ride-hero-card { border-top: 4px solid var(--accent); }
 .ride-card-label { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .ride-service-pill { background: var(--accent-soft); color: var(--accent-text); border: 1px solid var(--accent-line); }
-.ride-editorial-title { font-family: var(--sans) !important; font-size: clamp(28px,3vw,40px) !important; font-weight: 600 !important; letter-spacing: -.045em; line-height: 1.08 !important; margin: 4px 0 0 !important; }
+.ride-editorial-title { font-family: var(--display) !important; font-size: clamp(28px,3vw,40px) !important; font-weight: 700 !important; letter-spacing: -.045em; line-height: 1.08 !important; margin: 4px 0 0 !important; }
 .rider-workflow .ride-eyebrow { color: var(--accent-text); }
-.rider-workflow .ride-primary { box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 1px 2px rgba(0,0,0,.2), 0 8px 20px -10px rgba(0,0,0,.5); font-weight: 500; }
-.rider-workflow .ride-secondary { box-shadow: var(--edge); font-weight: 500; }
+.rider-workflow .ride-primary { box-shadow: none; font-weight: 600; }
+.rider-workflow .ride-secondary { box-shadow: none; font-weight: 500; }
 .rider-workflow .ride-secondary:hover { background: var(--surface-2); border-color: var(--line-3); }
 .rider-workflow .ride-input:focus, .rider-workflow .confirm-field:focus { border-color: var(--accent-line); box-shadow: 0 0 0 3px var(--accent-soft); }
 .rider-workflow input[type=radio], .rider-workflow input[type=checkbox] { accent-color: var(--text); }
-.rider-workflow .ride-steps { border-radius: 999px; padding: 10px; margin-bottom: 24px; }
+.rider-workflow .ride-steps { border-radius: var(--r-lg); padding: 10px; margin-bottom: 24px; border: 1px solid var(--line-2); background: var(--surface); }
 .ride-steps ol { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px; }
-.ride-steps li { min-width: 0; padding: 9px 12px; border-radius: 999px; justify-content: center; }
+.ride-steps li { min-width: 0; padding: 9px 12px; border-radius: var(--r-sm); justify-content: center; }
 .ride-steps li[aria-current=step] { background: var(--accent-soft); color: var(--accent-ink); }
 .ride-steps li[aria-current=step] > span:first-child { color: var(--accent-ink); background: var(--accent); }
 .ride-steps li > span:first-child { border: 1px solid var(--line-2); background: var(--surface); }
@@ -142,3 +142,25 @@ body:has(.rider-workflow) .nav-link:hover { background: #f4f3ef; }
 .ride-steps li { position: relative; }
 .ride-steps li:not(:last-child)::after { content: ""; width: 24px; height: 1px; background: var(--line-2); position: absolute; right: -15px; }
 @media(max-width:575px) { .ride-steps li::after { display: none; } }
+
+/* Flow hero + posting checklist — shared by Request and Post. */
+.flow-hero { display: grid; grid-template-columns: minmax(240px, 1.05fr) minmax(240px, .95fr); gap: 0; margin: 8px 0 28px; min-height: 228px; border: 1px solid var(--line-2); border-radius: var(--r-lg); overflow: hidden; background: var(--surface); }
+.flow-hero-copy { padding: clamp(18px, 2.6vw, 32px); display: grid; gap: 10px; align-content: center; }
+.flow-brand-mark { margin: 0; font-family: var(--display, var(--sans)); font-size: 12px; font-weight: 700; letter-spacing: -.01em; color: var(--text); display: inline-flex; align-items: center; gap: 8px; }
+.flow-brand-mark::before { content: ""; width: 16px; height: 3px; background: var(--accent); border-radius: 1px; }
+.flow-hero-copy h1, .post-editorial-heading h1 { margin: 0; font-family: var(--display, var(--sans)); font-size: clamp(30px, 4.4vw, 48px); font-weight: 800; letter-spacing: -.045em; line-height: .98; }
+.flow-hero-copy p, .post-editorial-heading p { margin: 0; max-width: 38ch; color: var(--text-2); font-size: 15px; line-height: 1.5; }
+.flow-hero-link { width: fit-content; display: inline-flex; align-items: center; gap: 7px; margin-top: 6px; color: var(--text); font-size: 13px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+.flow-hero-art { position: relative; background: var(--asphalt, #171716); min-height: 228px; }
+.flow-hero-art::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 80% at 80% 20%, rgba(245,184,0,.12), transparent 55%); }
+.flow-hero-art svg { display: block; width: 100%; height: 100%; min-height: 228px; }
+.flow-lane { stroke-dasharray: 520; stroke-dashoffset: 520; animation: flow-draw 1.4s .2s cubic-bezier(.23,1,.32,1) forwards; }
+@keyframes flow-draw { to { stroke-dashoffset: 0; } }
+.flow-steps-graphic { list-style: none; margin: 0 0 20px; padding: 0; display: grid; gap: 8px; }
+.flow-steps-graphic li { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 2px 12px; padding: 12px 14px; border: 1px solid var(--line-2); border-radius: var(--r); background: var(--surface-2); }
+.flow-steps-graphic span { grid-row: 1 / span 2; align-self: center; font: 700 12px var(--mono, monospace); color: var(--accent-text); }
+.flow-steps-graphic strong { font-size: 13.5px; font-weight: 600; }
+.flow-steps-graphic em { font-style: normal; font-size: 12px; color: var(--text-3); }
+.post-editorial-heading { display: grid; gap: 10px; margin-bottom: 8px; }
+@media (max-width: 640px) { .flow-hero { grid-template-columns: 1fr; min-height: 0; } .flow-hero-art, .flow-hero-art svg { min-height: 148px; } }
+@media (prefers-reduced-motion: reduce) { .flow-lane { animation: none; stroke-dashoffset: 0; } }

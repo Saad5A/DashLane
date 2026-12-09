@@ -12,10 +12,18 @@
 
 <section class="ride-page rider-workflow post-ride-page">
     <partial name="_PostRideSteps" />
+    <header class="flow-hero flow-hero-driver" data-scroll-reveal>
+        <div class="flow-hero-copy">
+            <p class="flow-brand-mark">DashLane · Driver</p>
+            <h1>Post a ride</h1>
+            <p>Share your corridor, set seats, and let verified riders book along your commute.</p>
+        </div>
+        <div class="flow-hero-art" aria-hidden="true"><partial name="_FlowHeroArt" model='"driver"' /></div>
+    </header>
     <div class="ride-grid">
-    <div class="ride-card post-placeholder">
-        <h1>Post a Ride</h1>
-        <p class="post-lede">Schedule a trip for riders along your route.</p>
+    <div class="ride-card post-placeholder" data-scroll-reveal data-scroll-reveal-delay="1">
+        <h2>Ready when you are</h2>
+        <p class="post-lede">Schedule a trip for riders along your route. Vehicle and licence checks come first.</p>
 
         @if (Model.RequiresLicenseVerification)
         {
@@ -37,8 +45,14 @@
             <div class="post-badge post-badge-trust mb-3">You’re cleared to publish rides.</div>
         }
 
+        <ol class="flow-steps-graphic" aria-label="How posting works">
+            <li><span>01</span><strong>Vehicle &amp; licence</strong><em>Confirm what you drive</em></li>
+            <li><span>02</span><strong>Route &amp; seats</strong><em>Set corridor and capacity</em></li>
+            <li><span>03</span><strong>Publish</strong><em>Go live for riders</em></li>
+        </ol>
+
         <a class="ride-primary post-cta" asp-action="Onboarding">Continue to Vehicle &amp; License</a>
     </div>
-    <aside class="ride-aside"><partial name="_DriverCoverageMap" /></aside>
+    <aside class="ride-aside" data-scroll-reveal data-scroll-reveal-delay="2"><partial name="_DriverCoverageMap" /></aside>
     </div>
 </section>

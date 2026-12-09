@@ -18,24 +18,26 @@
 <section class="ride-page rider-workflow post-ride-page" id="driver-publish">
     <partial name="_DriverReturnLinks" />
     <partial name="_PostRideSteps" />
+    <header class="flow-hero flow-hero-driver" data-scroll-reveal>
+        <div class="flow-hero-copy">
+            <p class="flow-brand-mark">DashLane · Driver</p>
+            <h1>Publish &amp; dispatch</h1>
+            <p>Review the trip, accept the punctuality policy, and put the ride live for riders.</p>
+        </div>
+        <div class="flow-hero-art" aria-hidden="true"><partial name="_FlowHeroArt" model='"publish"' /></div>
+    </header>
 
     <form class="ride-grid" method="post" asp-action="Publish" id="publish-form">
         @Html.AntiForgeryToken()
         <div asp-validation-summary="All" class="post-alert" role="alert"></div>
 
         <div class="ride-selector">
-            <header class="post-editorial-heading">
-                <span class="ride-chip">Driver service</span>
-                <h1>Publish &amp; Dispatch</h1>
-                <p>Review your trip, accept the punctuality policy, and post the ride live.</p>
-            </header>
-
             @if (!string.IsNullOrWhiteSpace(Model.Error))
             {
                 <div class="post-alert post-alert-amber" role="alert">@Model.Error</div>
             }
 
-            <div class="ride-card post-card">
+            <div class="ride-card post-card" data-scroll-reveal>
                 <div class="publish-head">
                     <h2>Final trip review</h2>
                     @if (Model.LicenseVerified)
@@ -101,7 +103,7 @@
                 }
             </div>
 
-            <div class="ride-card post-card">
+            <div class="ride-card post-card" data-scroll-reveal data-scroll-reveal-delay="1">
                 <h2>Driver punctuality policy</h2>
                 <p class="post-lede">
                     Drivers must start toward pickup promptly after accepting. A <strong>5-minute arrival grace</strong>
@@ -117,7 +119,7 @@
             <a class="publish-back" asp-action="PostDetails">Back to Instructions &amp; Fares</a>
         </div>
 
-        <aside class="ride-aside">
+        <aside class="ride-aside" data-scroll-reveal data-scroll-reveal-delay="1">
             <section class="ride-card ride-preview">
                 <header>
                     <h2>Route preview</h2>

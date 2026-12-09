@@ -1,0 +1,59 @@
+/* Natural scrolling: soft page feel, sticky clearance, reveal-on-scroll. */
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 76px;
+  overscroll-behavior-y: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+
+body {
+  overflow-x: clip;
+}
+
+/* Quiet scrollbar so long flows feel intentional, not default-browser. */
+html {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(11, 11, 10, .28) transparent;
+}
+html::-webkit-scrollbar { width: 10px; height: 10px; }
+html::-webkit-scrollbar-track { background: transparent; }
+html::-webkit-scrollbar-thumb {
+  background: rgba(11, 11, 10, .22);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  border-radius: 999px;
+}
+html::-webkit-scrollbar-thumb:hover { background: rgba(11, 11, 10, .38); background-clip: padding-box; }
+
+/* Sticky panels sit below the header instead of jumping under it. */
+.ride-aside,
+.help-side,
+.legal-toc,
+.dash-aside {
+  top: 76px;
+}
+
+[data-scroll-reveal] {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 520ms cubic-bezier(0.23, 1, 0.32, 1), transform 520ms cubic-bezier(0.23, 1, 0.32, 1);
+  will-change: opacity, transform;
+}
+[data-scroll-reveal].is-in {
+  opacity: 1;
+  transform: none;
+}
+[data-scroll-reveal][data-scroll-reveal-delay="1"] { transition-delay: 60ms; }
+[data-scroll-reveal][data-scroll-reveal-delay="2"] { transition-delay: 120ms; }
+[data-scroll-reveal][data-scroll-reveal-delay="3"] { transition-delay: 180ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-scroll-reveal] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}

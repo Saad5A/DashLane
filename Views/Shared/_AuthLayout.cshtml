@@ -28,6 +28,7 @@
     <link rel="preload" href="~/fonts/geist-variable.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="~/css/fonts.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/scroll.css" asp-append-version="true" />
 </head>
 <body class="@ViewData["BodyClass"]">
     <div class="ambient" aria-hidden="true"></div>
@@ -125,5 +126,6 @@
     }
     <script>window.DL_TEXT = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(jsText));</script>
     <script src="~/js/app.js" asp-append-version="true"></script>
+    <script src="~/js/scroll.js" asp-append-version="true"></script>
 </body>
 </html>

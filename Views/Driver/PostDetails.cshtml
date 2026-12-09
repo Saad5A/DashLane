@@ -25,6 +25,14 @@
          data-max-seats="@Model.MaxSeats">
     <partial name="_DriverReturnLinks" />
     <partial name="_PostRideSteps" />
+    <header class="flow-hero flow-hero-driver" data-scroll-reveal>
+        <div class="flow-hero-copy">
+            <p class="flow-brand-mark">DashLane · Driver</p>
+            <h1>Instructions &amp; fares</h1>
+            <p>Your corridor is saved. Add boarding notes and review the payout before you go live.</p>
+        </div>
+        <div class="flow-hero-art" aria-hidden="true"><partial name="_FlowHeroArt" model='"details"' /></div>
+    </header>
 
     <form class="ride-grid" method="post" asp-action="PostDetails" id="post-details-form">
         @Html.AntiForgeryToken()
@@ -33,18 +41,12 @@
         <input type="hidden" asp-for="EstimatedTotalEarnings" id="EstimatedTotalEarnings" />
 
         <div class="ride-selector">
-            <header class="post-editorial-heading">
-                <span class="ride-chip">Driver service</span>
-                <h1>Instructions &amp; Fares</h1>
-                <p>Your route and seats are saved. Add boarding details and review your DashLane payout.</p>
-            </header>
-
             @if (!string.IsNullOrWhiteSpace(Model.Error))
             {
                 <div class="post-alert post-alert-amber" role="alert">@Model.Error</div>
             }
 
-            <div class="ride-card post-card">
+            <div class="ride-card post-card" data-scroll-reveal>
                 <h2>Pickup &amp; boarding</h2>
                 <p class="post-lede">Notes appear on the rider booking screen before they request a seat.</p>
 
@@ -76,7 +78,7 @@
                 </fieldset>
             </div>
 
-            <div class="ride-card post-card">
+            <div class="ride-card post-card" data-scroll-reveal data-scroll-reveal-delay="1">
                 <h2>Seats &amp; booking</h2>
                 <p class="post-lede">Your route-step seat count is carried forward. Adjust it here if needed, up to @Model.MaxSeats seats.</p>
 
@@ -108,7 +110,7 @@
             </div>
         </div>
 
-        <aside class="ride-aside">
+        <aside class="ride-aside" data-scroll-reveal data-scroll-reveal-delay="1">
             <partial name="_DriverCoverageMap" />
             <div class="ride-card post-summary" id="earnings-summary">
                 <header>

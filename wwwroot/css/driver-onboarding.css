@@ -339,19 +339,19 @@ body:has(.post-ride-page.rider-workflow) {
 }
 
 /* Porcelain, amber and charcoal from DESIGN.md, scoped to the driver workflow. */
-body:has(.post-ride-page.rider-workflow) { background: #faf9f6; }
-.post-ride-page.rider-workflow { --bg: #faf9f6; --ok-fill: #22c55e; --r-xs: 6px; font-variant-numeric: tabular-nums; }
+body:has(.post-ride-page.rider-workflow) { background: #f5f5f3; }
+.post-ride-page.rider-workflow { --bg: #f5f5f3; --ok-fill: #16a34a; --r-xs: 4px; font-variant-numeric: tabular-nums; }
 .post-ride-page h1, .post-ride-page h2, .post-ride-page h3, .post-ride-page legend { font-family: var(--sans); font-weight: 600; letter-spacing: -.025em; }
 .post-ride-page .ride-grid { grid-template-columns: minmax(0,58fr) minmax(0,42fr); gap: 24px; }
 .post-ride-page .ride-selector { gap: 22px; }
-.post-ride-page .ride-card { background: #fff; border: 1px solid var(--line-2); box-shadow: var(--edge), var(--lift); border-radius: 20px; }
+.post-ride-page .ride-card { background: #fff; border: 1px solid var(--line-2); box-shadow: none; border-radius: var(--r-lg, 12px); }
 .post-ride-page .post-card, .post-ride-page .post-summary, .post-ride-page .post-placeholder { padding: 24px; }
 .post-editorial-heading { display: grid; gap: 8px; }
 .post-ride-page .post-lede, .post-ride-page header > p { color: var(--text-2); font-size: 14px; line-height: 1.6; }
 .post-ride-page .post-input, .post-ride-page .post-file { min-height: 46px; border-radius: 14px; background: var(--surface); }
 .post-ride-page .post-cta, .post-ride-page .post-secondary,
 .post-ride-page .request-accept, .post-ride-page .request-decline,
-.post-ride-page .trip-step { border-radius: 999px; }
+.post-ride-page .trip-step { border-radius: var(--r, 8px); }
 .post-ride-page .post-cta { background: #121110; color: #fff; }
 .post-ride-page .post-cta:hover { background: #2a2825; color: #fff; }
 .post-ride-page .ride-preview { padding: 24px; display: grid; gap: 16px; border-top: 3px solid var(--accent); }

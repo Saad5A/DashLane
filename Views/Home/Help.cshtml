@@ -5,7 +5,7 @@
 }
 
 <div class="help">
-    <header class="help-hero rise">
+    <header class="help-hero rise" data-scroll-reveal>
         <p class="legal-kicker">@T("Help Centre")</p>
         <h1 class="legal-title">@T("How can we help?")</h1>
         <p class="sheet-lede">@T("Answers about your account, verification, privacy and safety on DashLane.")</p>
@@ -20,7 +20,7 @@
         </div>
     </header>
 
-    <nav class="help-cats rise rise-1" aria-label="@T("Help topics")">
+    <nav class="help-cats rise rise-1" aria-label="@T("Help topics")" data-scroll-reveal data-scroll-reveal-delay="1">
         <a class="help-cat" href="#getting-started"><span class="option-icon">@Icon.Get("sparkle", 16)</span><b>@T("Getting started")</b><span>@T("Who can join and how setup works")</span></a>
         <a class="help-cat" href="#account"><span class="option-icon">@Icon.Get("key", 16)</span><b>@T("Account & sign-in")</b><span>@T("Passwords, Google and signing out")</span></a>
         <a class="help-cat" href="#verification"><span class="option-icon">@Icon.Get("shield", 16)</span><b>@T("Verification")</b><span>@T("SMS codes and government ID")</span></a>
@@ -31,7 +31,7 @@
         <div>
             <p class="help-empty" id="help-empty" hidden>@T("No answers match that search. Try a different word.")</p>
 
-            <section class="faq-group" id="getting-started">
+            <section class="faq-group" id="getting-started" data-scroll-reveal>
                 <h2>@Icon.Get("sparkle", 18) Getting started</h2>
                 <details class="faq" id="who-can-join">
                     <summary>Who can join DashLane? @Icon.Get("plus", 16)</summary>
@@ -72,7 +72,7 @@
                 </details>
             </section>
 
-            <section class="faq-group" id="account">
+            <section class="faq-group" id="account" data-scroll-reveal>
                 <h2>@Icon.Get("key", 18) Account &amp; sign-in</h2>
                 <details class="faq" id="password-rules">
                     <summary>What are the password requirements? @Icon.Get("plus", 16)</summary>
@@ -106,7 +106,7 @@
                 </details>
             </section>
 
-            <section class="faq-group" id="verification">
+            <section class="faq-group" id="verification" data-scroll-reveal>
                 <h2>@Icon.Get("shield", 18) Verification</h2>
                 <details class="faq" id="no-code">
                     <summary>I didn't receive my SMS code. @Icon.Get("plus", 16)</summary>
@@ -162,7 +162,7 @@
                 </details>
             </section>
 
-            <section class="faq-group" id="privacy">
+            <section class="faq-group" id="privacy" data-scroll-reveal>
                 <h2>@Icon.Get("lock", 18) Privacy &amp; data</h2>
                 <details class="faq" id="who-sees">
                     <summary>What will other members see about me? @Icon.Get("plus", 16)</summary>
@@ -190,7 +190,7 @@
                 </details>
             </section>
 
-            <section class="faq-group" id="safety">
+            <section class="faq-group" id="safety" data-scroll-reveal>
                 <h2>@Icon.Get("users", 18) Safety &amp; conduct</h2>
                 <details class="faq" id="emergency">
                     <summary>What do I do in an emergency? @Icon.Get("plus", 16)</summary>
@@ -206,7 +206,7 @@
                 </details>
             </section>
 
-            <section class="faq-group" id="troubleshooting">
+            <section class="faq-group" id="troubleshooting" data-scroll-reveal>
                 <h2>@Icon.Get("alert", 18) Troubleshooting</h2>
                 <details class="faq" id="signed-out">
                     <summary>I was signed out unexpectedly. @Icon.Get("plus", 16)</summary>

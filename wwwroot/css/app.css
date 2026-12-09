@@ -6,48 +6,50 @@
 :root {
   color-scheme: light;
 
-  --bg: #faf9f6;
+  /* Cool paper + asphalt ink. Amber is lane paint — not a theme wash. */
+  --bg: #f5f5f3;
   --bg-raised: #ffffff;
   --surface: #ffffff;
-  --surface-2: #f4f3ef;
-  --surface-3: #eceae4;
+  --surface-2: #efefed;
+  --surface-3: #e3e3df;
 
-  --line: rgba(20, 18, 12, 0.07);
-  --line-2: rgba(20, 18, 12, 0.11);
-  --line-3: rgba(20, 18, 12, 0.2);
+  --line: rgba(11, 11, 10, 0.08);
+  --line-2: rgba(11, 11, 10, 0.13);
+  --line-3: rgba(11, 11, 10, 0.24);
 
-  --text: #121110;
-  --text-2: #57544d;
-  --text-3: #8b877e;
+  --text: #0b0b0a;
+  --text-2: #5a5a55;
+  --text-3: #8b8b85;
 
-  --accent: #ffbd21;
-  --accent-2: #ffcb52;
-  --accent-ink: #1f1500;
-  --accent-text: #a85b00;
-  --accent-soft: rgba(255, 176, 0, 0.14);
-  --accent-line: rgba(214, 140, 0, 0.45);
+  --accent: #f5b800;
+  --accent-2: #ffc933;
+  --accent-ink: #161200;
+  --accent-text: #8a5a00;
+  --accent-soft: rgba(245, 184, 0, 0.14);
+  --accent-line: rgba(180, 120, 0, 0.5);
 
-  --ok: #15803d;
-  --ok-fill: #22c55e;
-  --ok-soft: rgba(34, 197, 94, 0.12);
-  --err: #c2410c;
-  --err-soft: rgba(234, 88, 12, 0.08);
+  --ok: #166534;
+  --ok-fill: #16a34a;
+  --ok-soft: rgba(22, 163, 74, 0.12);
+  --err: #b42318;
+  --err-soft: rgba(180, 35, 24, 0.08);
 
-  --ink: #121110;
-  --asphalt: #26252a;
+  --ink: #0b0b0a;
+  --asphalt: #171716;
 
-  --r-xs: 6px;
-  --r-sm: 8px;
-  --r: 10px;
-  --r-lg: 14px;
-  --r-xl: 20px;
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r: 8px;
+  --r-lg: 12px;
+  --r-xl: 14px;
 
+  --display: "Syne", "Geist", ui-sans-serif, system-ui, sans-serif;
   --sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
 
-  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --edge: inset 0 1px 0 0 rgba(255, 255, 255, 0.9);
-  --lift: 0 1px 2px rgba(20, 18, 12, 0.04), 0 12px 32px -16px rgba(20, 18, 12, 0.18);
+  --ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --edge: none;
+  --lift: none;
   --gutter: clamp(16px, 4vw, 32px);
 }
 
@@ -108,24 +110,10 @@ img { display: block; max-width: 100%; }
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background:
-    radial-gradient(ellipse 60% 40% at 50% -8%, rgba(255, 176, 0, 0.12), transparent 70%),
-    radial-gradient(ellipse 40% 30% at 85% 0%, rgba(255, 120, 60, 0.06), transparent 70%);
+  background: var(--bg);
 }
 
-.ambient::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(var(--line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--line) 1px, transparent 1px);
-  background-size: 64px 64px;
-  background-position: center top;
-  mask-image: radial-gradient(ellipse 70% 50% at 50% 0%, #000 10%, transparent 75%);
-  -webkit-mask-image: radial-gradient(ellipse 70% 50% at 50% 0%, #000 10%, transparent 75%);
-  opacity: 0.6;
-}
+.ambient::after { display: none; }
 
 /* --------------------------------------------------------------------------
    Top bar
@@ -335,15 +323,15 @@ img { display: block; max-width: 100%; }
 .btn-primary {
   background: var(--text);
   color: #fff;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 1px 2px rgba(0, 0, 0, 0.2), 0 8px 20px -10px rgba(0, 0, 0, 0.5);
+  box-shadow: none;
 }
 
-.btn-primary:hover { background: #2a2825; }
+.btn-primary:hover { background: #242422; }
 
 .btn-accent {
   background: var(--accent);
   color: var(--accent-ink);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 0 0 1px rgba(196, 128, 0, 0.35), 0 10px 24px -12px rgba(230, 150, 0, 0.8);
+  box-shadow: none;
 }
 
 .btn-accent:hover { background: var(--accent-2); }
@@ -1697,13 +1685,14 @@ kbd, .kbd {
 .auth-box { width: 100%; max-width: 380px; }
 
 .auth-head { text-align: center; margin-bottom: 28px; display: flex; flex-direction: column; align-items: center; }
-.auth-head .logo-mark { margin-bottom: 22px; filter: drop-shadow(0 8px 24px rgba(255, 176, 0, 0.35)); }
+.auth-head .logo-mark { margin-bottom: 22px; }
 
 .auth-title {
-  font-size: 26px;
-  font-weight: 600;
-  letter-spacing: -0.035em;
-  line-height: 1.15;
+  font-family: var(--display);
+  font-size: clamp(28px, 4vw, 36px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
 }
 
 .auth-sub { margin-top: 8px; font-size: 14.5px; color: var(--text-2); }
@@ -1740,15 +1729,15 @@ kbd, .kbd {
 .signin-map {
   position: relative;
   aspect-ratio: 16 / 11;
-  border-radius: var(--r-xl);
+  border-radius: var(--r-lg);
   overflow: hidden;
   border: 1px solid var(--line-2);
-  box-shadow: var(--edge), 0 30px 60px -30px rgba(20, 18, 12, 0.35);
+  background: var(--asphalt);
 }
 .signin-map > svg { display: block; width: 100%; height: 100%; }
 .signin-route-casing, .signin-route { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.signin-route-casing { stroke: #fff; stroke-width: 11; }
-.signin-route { stroke: var(--text); stroke-width: 5; stroke-dasharray: 640; stroke-dashoffset: 640; animation: signin-draw 1.6s 0.3s var(--ease) forwards; }
+.signin-route-casing { stroke: rgba(255, 255, 255, .12); stroke-width: 14; }
+.signin-route { stroke: var(--accent); stroke-width: 4; stroke-dasharray: 640; stroke-dashoffset: 640; animation: signin-draw 1.6s 0.3s var(--ease) forwards; }
 @keyframes signin-draw { to { stroke-dashoffset: 0; } }
 .signin-trip {
   position: absolute;
@@ -1756,12 +1745,9 @@ kbd, .kbd {
   right: 16px;
   bottom: 16px;
   padding: 14px 16px;
-  border-radius: var(--r-lg);
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  border-radius: var(--r);
+  background: #fff;
   border: 1px solid var(--line-2);
-  box-shadow: var(--lift);
   display: grid;
   gap: 8px;
 }
@@ -1775,7 +1761,7 @@ kbd, .kbd {
 .signin-trip-lock { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--ok); }
 .signin-points { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
 .signin-points li { display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--text-2); }
-.signin-points svg { width: 32px; height: 32px; padding: 8px; flex-shrink: 0; border-radius: 50%; background: var(--accent-soft); color: var(--accent-text); }
+.signin-points svg { width: 28px; height: 28px; padding: 6px; flex-shrink: 0; border-radius: var(--r-xs); background: var(--surface-2); color: var(--text); border: 1px solid var(--line-2); }
 @media (prefers-reduced-motion: reduce) { .signin-route { animation: none; stroke-dashoffset: 0; } }
 
 .journey {

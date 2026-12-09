@@ -25,13 +25,21 @@
     <partial name="_DriverReturnLinks" />
     <partial name="_PostRideSteps" />
     @Html.AntiForgeryToken()
+    <header class="flow-hero flow-hero-driver" data-scroll-reveal>
+        <div class="flow-hero-copy">
+            <p class="flow-brand-mark">DashLane · Driver</p>
+            <h1>Live dispatch</h1>
+            <p>Your ride is posted. Go online, accept riders within 30 seconds, then advance the trip.</p>
+        </div>
+        <div class="flow-hero-art" aria-hidden="true"><partial name="_FlowHeroArt" model='"status"' /></div>
+    </header>
 
     <div class="ride-grid">
         <div class="ride-selector">
-            <header class="active-header">
+            <header class="active-header" data-scroll-reveal>
                 <div>
-                    <h1>Live dispatch</h1>
-                    <p>Your ride is posted. Go online, accept riders within 30 seconds, then advance the trip.</p>
+                    <h2>Availability</h2>
+                    <p>Toggle online to start receiving rider requests on this corridor.</p>
                 </div>
                 <label class="online-toggle">
                     <input type="checkbox" id="online-toggle" @(Model.IsOnline ? "checked" : null) />
@@ -39,7 +47,7 @@
                 </label>
             </header>
 
-            <div class="ride-card post-card">
+            <div class="ride-card post-card" data-scroll-reveal data-scroll-reveal-delay="1">
                 <div class="publish-head">
                     <h2>Posted trip</h2>
                     @if (Model.LicenseVerified)
@@ -56,7 +64,7 @@
                 </dl>
             </div>
 
-            <div class="ride-card post-card" id="request-panel">
+            <div class="ride-card post-card" id="request-panel" data-scroll-reveal data-scroll-reveal-delay="2">
                 <h2>Incoming rider request</h2>
                 <div id="request-empty" class="request-empty" @(Model.PendingRequest != null ? "hidden" : null)>
                     <p>No pending requests. Use the demo button to simulate a 30-second dispatch offer.</p>
@@ -102,7 +110,7 @@
             </div>
         </div>
 
-        <aside class="ride-aside">
+        <aside class="ride-aside" data-scroll-reveal data-scroll-reveal-delay="1">
             <section class="ride-card ride-preview">
                 <header>
                     <h2>Live route</h2>
