@@ -2,6 +2,7 @@ using DashLane.Data;
 using DashLane.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.Google;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.RateLimiting;
 
@@ -54,6 +55,7 @@ builder.Services.AddRateLimiter(options =>
 });
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<RideService>();
+builder.Services.AddSingleton<ChatModerationService>();
 builder.Services.AddMemoryCache();
 builder.Services.AddScoped<LocationRouteService>();
 builder.Services.AddScoped<LocationSearchService>();
@@ -102,7 +104,7 @@ var authentication = builder.Services.AddAuthentication(options =>
             var version = user?.FindFirst("session_version")?.Value ?? "0";
             var db = context.HttpContext.RequestServices.GetRequiredService<DashLaneContext>();
             if (!int.TryParse(id, out var memberId) || !int.TryParse(version, out var sessionVersion) ||
-                !await db.Members.AnyAsync(member => member.Id == memberId && member.DeletedUtc == null &&
+                !await db.Members.AnyAsync(member => member.Id == memberId && member.DeletedUtc == null && !member.IsSuspended &&
                     member.SessionVersion == sessionVersion &&
                     ((builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("Demo:Enabled")) ||
                      member.DocumentType != "Demo identity"), context.HttpContext.RequestAborted))

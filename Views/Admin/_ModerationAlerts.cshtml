@@ -1,0 +1,12 @@
+@model IReadOnlyList<AdminModerationAlertViewModel>
+@foreach(var item in Model) {
+    <article class="ops-chat-alert">
+        <div class="ops-section-title"><strong>@item.Alert.ViolationCategory</strong><span class="ops-tag @(item.Alert.IsResolved ? "ops-ok" : "ops-danger")">@(item.Alert.IsResolved ? "Resolved" : "Review required")</span></div>
+        <p><strong>Rider:</strong> @item.Rider · <strong>Driver:</strong> @item.Driver</p>
+        <p><strong>Initiated by:</strong> @item.Sender <span class="ops-muted">(member #@item.Alert.SenderMemberId)</span></p>
+        <blockquote>@item.Alert.OriginalMessage</blockquote>
+        <small class="ops-muted">Trigger: @item.Alert.MatchedTrigger · @item.Alert.CreatedAtUtc.ToString("MMM d, HH:mm") UTC · Ride @item.Alert.RideBookingId</small>
+        @if(item.Alert.IsResolved) { <p class="ops-muted">Resolved by @item.Alert.ResolvedByAdminEmail · @item.Alert.ResolutionNotes</p> }
+        <div class="ops-actions"><a class="btn btn-secondary" asp-controller="Admin" asp-action="Members" asp-route-role="Flagged">Review accounts</a><a class="btn btn-primary" asp-controller="Admin" asp-action="Rides" asp-route-id="@item.Alert.RideBookingId" asp-route-isPosted="false">Inspect ride</a></div>
+    </article>
+}

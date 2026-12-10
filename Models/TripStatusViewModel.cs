@@ -37,7 +37,8 @@ public record TripStatusViewModel(Guid Id, string Status, bool IsDriver, string?
     decimal LockedFare, decimal Surge, decimal Discount, decimal? IncludedTax, decimal? Paid, string? PaymentMethod,
     string? PaymentReference, bool Reviewed, IReadOnlyList<TripChatLine> Messages, bool CanAdvance,
     DateTime? StartedUtc = null, DateTime? CompletedUtc = null, RideFareSnapshot? FareBreakdown = null,
-    DateTime? FreeCancellationUntilUtc = null, Guid? PostedRideId = null, DateTime? ScheduledDepartureUtc = null);
+    DateTime? FreeCancellationUntilUtc = null, Guid? PostedRideId = null, DateTime? ScheduledDepartureUtc = null,
+    bool HasChatModerationAlert = false);
 
 public record TripChatLine(string Sender, string Text, DateTime CreatedUtc);
 public record TripChatMessage(int Id, bool FromDriver, string Text, DateTime CreatedUtc);

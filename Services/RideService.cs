@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DashLane.Services;
 
-public partial class RideService(DashLaneContext db, TimeProvider clock, LocationRouteService locations)
+public partial class RideService(DashLaneContext db, TimeProvider clock, LocationRouteService locations, ChatModerationService moderation)
 {
     private const double DispatchRadiusKm = 10;
     private static readonly TimeSpan AcceptanceWindow = TimeSpan.FromSeconds(30);
@@ -165,7 +165,7 @@ public partial class RideService(DashLaneContext db, TimeProvider clock, Locatio
             {
                 var valid = await db.DriverProfiles.AnyAsync(driver => driver.Id == ride.DriverProfileId &&
                     driver.LicenseVerified && driver.BackgroundCheckVerified && driver.Member.DocumentCheckDecision == "accept" &&
-                    driver.Member.PhoneVerified && driver.LicenseExpiry > DateOnly.FromDateTime(now) &&
+                    driver.Member.PhoneVerified && !driver.Member.IsSuspended && driver.LicenseExpiry > DateOnly.FromDateTime(now) &&
                     (driver.VerificationReviewedUtc != null || driver.Member.DocumentType == "Demo identity"), ct);
                 if (!valid) return null;
                 ride.Status = RideStatus.Assigned;
@@ -348,7 +348,7 @@ public partial class RideService(DashLaneContext db, TimeProvider clock, Locatio
                 posted.AvailableSeats < draft.Passengers || posted.DriverProfileId != draft.Confirmation.DriverId ||
                 posted.Vehicle.Tier != draft.Quote.Tier || posted.Vehicle.PassengerCapacity < draft.Passengers ||
                 (draft.RequiresWheelchairAccess && !posted.Vehicle.WheelchairAccessible) ||
-                !posted.Driver.LicenseVerified || !posted.Driver.BackgroundCheckVerified || !posted.Driver.Member.PhoneVerified ||
+                !posted.Driver.LicenseVerified || !posted.Driver.BackgroundCheckVerified || !posted.Driver.Member.PhoneVerified || posted.Driver.Member.IsSuspended ||
                 posted.Driver.Member.DocumentCheckDecision != "accept" ||
                 posted.Driver.LicenseExpiry is not DateOnly expiry || expiry <= DateOnly.FromDateTime(now) ||
                 (posted.Driver.VerificationReviewedUtc == null && posted.Driver.Member.DocumentType != "Demo identity") ||
@@ -462,7 +462,7 @@ public partial class RideService(DashLaneContext db, TimeProvider clock, Locatio
         var maxLatitude = latitude + .1;
         var drivers = await db.DriverProfiles.AsNoTracking().Include(driver => driver.Vehicle).Include(driver => driver.Member)
             .Where(driver => driver.Availability == DriverAvailability.Available &&
-                driver.LicenseVerified && driver.BackgroundCheckVerified && driver.Member.PhoneVerified &&
+                driver.LicenseVerified && driver.BackgroundCheckVerified && driver.Member.PhoneVerified && !driver.Member.IsSuspended &&
                 driver.Member.DocumentCheckDecision == "accept" && driver.LicenseExpiry > today &&
                 ((driver.VerificationReviewedUtc != null && driver.LocationUpdatedUtc >= freshSince) ||
                     driver.Member.DocumentType == "Demo identity") &&

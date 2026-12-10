@@ -1,0 +1,63 @@
+@{
+    var action = ViewContext.RouteData.Values["action"]?.ToString();
+    var hasMap = ViewData["AdminMap"] is true;
+    var navigation = new[]
+    {
+        (Action: "Index", Label: "Overview", IconName: "grid"),
+        (Action: "Verifications", Label: "Verifications", IconName: "shield"),
+        (Action: "Rides", Label: "Rides", IconName: "car"),
+        (Action: "Members", Label: "Members", IconName: "user")
+    };
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] - DashLane Admin</title>
+    <link rel="stylesheet" href="~/css/fonts.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+    @if (hasMap)
+    {
+        <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    }
+</head>
+<body class="admin-shell">
+    <header class="ops-header">
+        <div class="ops-header-inner">
+            <a class="wordmark" asp-controller="Admin" asp-action="Index">
+                @Icon.Logo(26)<span>DashLane <span class="ops-muted">Admin</span></span>
+            </a>
+            <nav class="ops-nav" aria-label="Admin navigation">
+                @foreach (var item in navigation)
+                {
+                    <a asp-controller="Admin" asp-action="@item.Action" aria-current="@(action == item.Action ? "page" : null)">
+                        @Icon.Get(item.IconName, 17)
+                        @item.Label
+                        @if (item.Action == "Verifications" && ViewData["PendingCount"] is int count && count > 0)
+                        {
+                            <span class="ops-count" aria-label="@count pending">@count</span>
+                        }
+                    </a>
+                }
+            </nav>
+            <a class="btn btn-secondary ops-return" asp-controller="Home" asp-action="Index">
+                Back to DashLane @Icon.Get("arrow-right", 15)
+            </a>
+        </div>
+    </header>
+    <main id="ops-main" class="ops-main">
+        @if (TempData["AdminNotice"] is string notice)
+        {
+            <p class="ops-notice" role="status">@notice</p>
+        }
+        @RenderBody()
+    </main>
+    @if (hasMap)
+    {
+        <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
+        <script src="~/js/admin.js" asp-append-version="true" defer></script>
+    }
+</body>
+</html>

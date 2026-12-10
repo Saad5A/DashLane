@@ -84,7 +84,10 @@ public sealed class OperationsController(DashLaneContext db, MembershipService m
                 row.LicenseDocumentUrl == documents && row.VerificationReviewedUtc == null)
             .ExecuteUpdateAsync(rows => rows.SetProperty(row => row.LicenseVerified, licenceApproved)
                 .SetProperty(row => row.BackgroundCheckVerified, backgroundApproved)
-                .SetProperty(row => row.VerificationReviewedUtc, now), ct);
+                .SetProperty(row => row.VerificationReviewedUtc, now)
+                .SetProperty(row => row.VerificationStatus, licenceApproved && backgroundApproved ? "Approved" : "Rejected")
+                .SetProperty(row => row.ReviewedUtc, now)
+                .SetProperty(row => row.ReviewedByMemberId, int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!)), ct);
         if (count == 0) return Conflict();
         logger.LogInformation("Operator {OperatorId} saved a verification decision for record {RecordId}",
             User.FindFirstValue(ClaimTypes.NameIdentifier), id);

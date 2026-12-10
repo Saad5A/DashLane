@@ -39,6 +39,9 @@ public static class SampleDataSeeder
         new("Sheridan Davis, 7899 McLaughlin Rd, Brampton", 43.6564, -79.7396)
     ];
 
+    private const string AdminEmail = "admin@dashlane-demo.ca";
+    private static readonly string[] ApplicantEmails = ["applicant1@dashlane-demo.ca", "applicant2@dashlane-demo.ca", "applicant3@dashlane-demo.ca"];
+
     public static async Task SeedAsync(DashLaneContext db, CancellationToken ct = default)
     {
         var now = DateTime.UtcNow;
@@ -75,7 +78,7 @@ public static class SampleDataSeeder
                 .SingleOrDefaultAsync(d => d.MemberId == member.Id, ct);
             if (driver == null)
             {
-                driver = new DriverProfile { Member = member, LicenseVerified = true, BackgroundCheckVerified = true,
+                driver = new DriverProfile { Member = member, LicenseVerified = true, BackgroundCheckVerified = true, VerificationStatus = "Approved",
                     LicenseNumber = $"DEMO-DRIVER-{driverIndex + 1}", LicenseExpiry = DateOnly.FromDateTime(now.AddYears(3)),
                     Availability = DriverAvailability.Available, Latitude = Stops[0].Latitude, Longitude = Stops[0].Longitude };
                 db.DriverProfiles.Add(driver);
@@ -112,15 +115,81 @@ public static class SampleDataSeeder
                     LuggageAllowance = "Carry-On" });
             }
         }
+        if (!await db.Members.AnyAsync(m => m.Email == AdminEmail, ct))
+        {
+            var admin = new Member { Email = AdminEmail, FullName = "DashLane Operations", LegalName = "DashLane Operations",
+                IsAdmin = true, DocumentType = "Demo identity", PhoneVerified = true, DocumentCheckDecision = "accept", CreatedAtUtc = now,
+                ProfileCompletedUtc = now, OnboardingCompletedUtc = now };
+            admin.PasswordHash = hasher.HashPassword(admin, DemoPassword);
+            db.Members.Add(admin);
+        }
+        for (var index = 0; index < ApplicantEmails.Length; index++)
+        {
+            var email = ApplicantEmails[index];
+            if (await db.Members.AnyAsync(m => m.Email == email, ct)) continue;
+            var applicant = new Member { Email = email, FullName = new[] { "Jordan Patel", "Elena Martin", "Noah Chen" }[index],
+                CreatedAtUtc = now.AddMinutes(-20 * (index + 1)), PhoneVerified = true,
+                DocumentType = "Demo identity", DocumentCheckDecision = "review", ProfileCompletedUtc = now, OnboardingCompletedUtc = now,
+                HomeCity = new[] { "Brampton", "Oakville", "Toronto" }[index], Bio = "Sample driver verification applicant." };
+            applicant.PasswordHash = hasher.HashPassword(applicant, DemoPassword);
+            db.DriverProfiles.Add(new DriverProfile { Member = applicant, VerificationStatus = "Pending",
+                Availability = DriverAvailability.Offline, LicenseNumber = $"SAMPLE-ONLY-{index + 1}",
+                LicenseExpiry = DateOnly.FromDateTime(now.AddYears(2)), Latitude = Stops[0].Latitude, Longitude = Stops[0].Longitude,
+                Vehicle = new Vehicle { Tier = VehicleTier.Standard, PassengerCapacity = 4, Year = 2022,
+                    Make = new[] { "Kia", "Ford", "Nissan" }[index], Model = new[] { "Forte", "Escape", "Sentra" }[index], Plate = $"REVIEW{index + 1}" } });
+        }
+        var portalEmails = ApplicantEmails.Append(AdminEmail).ToArray();
+        var existingPortalMembers = await db.Members.Where(member => portalEmails.Contains(member.Email) &&
+            (member.DocumentType == "Demo identity" || member.FullName == "DashLane Operations" ||
+                member.Bio == "Sample driver verification applicant.")).ToListAsync(ct);
+        foreach (var member in existingPortalMembers)
+        {
+            member.DocumentType = "Demo identity";
+            member.PasswordHash ??= hasher.HashPassword(member, DemoPassword);
+        }
         await db.SaveChangesAsync(ct);
+        var moderationDemoId = Guid.Parse("d45a1e00-0000-4000-8000-000000000001");
+        if (!await db.RideBookings.AnyAsync(r => r.Id == moderationDemoId, ct))
+        {
+            var rider = await db.Members.SingleAsync(m => m.Email == "maya.lin@dashlane-demo.ca", ct);
+            var posted = await db.PostedRides.Include(p => p.Driver).ThenInclude(d => d.Member)
+                .FirstOrDefaultAsync(p => p.Driver.Member.Email == "devon.brooks@dashlane-demo.ca" && p.AvailableSeats > 1 && p.DepartureTime > now, ct);
+            if (posted != null)
+            {
+                db.RideBookings.Add(new RideBooking { Id = moderationDemoId, Rider = rider, Driver = posted.Driver,
+                    PostedRideId = posted.Id, ScheduledDepartureUtc = posted.DepartureTime, Status = RideStatus.Assigned,
+                    AssignedUtc = now, RequestedUtc = now, PickupEtaUtc = posted.DepartureTime, Passengers = 1,
+                    PickupAddress = posted.OriginAddress, DestinationAddress = posted.DestinationAddress,
+                    PickupLatitude = posted.OriginLatitude!.Value, PickupLongitude = posted.OriginLongitude!.Value,
+                    DestinationLatitude = posted.DestinationLatitude!.Value, DestinationLongitude = posted.DestinationLongitude!.Value,
+                    DistanceKm = posted.DistanceKm ?? 1, DurationMin = posted.DurationMin ?? 1, Tier = posted.Vehicle?.Tier ?? VehicleTier.Standard,
+                    Fare = posted.EstimatedPricePerSeat, QuotedFare = posted.EstimatedPricePerSeat, SurgeMultiplier = 1 });
+                posted.AvailableSeats--;
+                var message = "Please book direct and pay cash outside the app. Contact me on WhatsApp.";
+                var result = new ChatModerationService().AnalyzeMessage(message);
+                db.TripMessages.AddRange(new TripMessage { RideBookingId = moderationDemoId, IsDriver = false, Text = "I will meet you at the main pickup entrance.", CreatedUtc = now.AddMinutes(-2) },
+                    new TripMessage { RideBookingId = moderationDemoId, IsDriver = false, Text = ChatModerationService.BlockedMessage, CreatedUtc = now });
+                db.ChatModerationAlerts.Add(new() { RideBookingId = moderationDemoId, PostedRideId = posted.Id, SenderMemberId = rider.Id,
+                    RiderMemberId = rider.Id, DriverMemberId = posted.Driver.MemberId, OriginalMessage = message,
+                    ViolationCategory = result.ViolationCategory, MatchedTrigger = result.MatchedTrigger, SanitizedPreview = result.SanitizedPreview, CreatedAtUtc = now });
+                foreach (var member in new[] { rider, posted.Driver.Member })
+                { member.IsFlagged = true; member.FlagReason = $"Demo off-platform circumvention attempt initiated by member #{rider.Id}. Both participants await review."; member.FlaggedAtUtc = now; }
+                await db.SaveChangesAsync(ct);
+            }
+        }
         await transaction.CommitAsync(ct);
     }
 
     public static async Task DisableAsync(DashLaneContext db)
     {
         var emails = Drivers.Select(driver => driver.Email).Append("demo.rider@dashlane.local").ToArray();
-        await db.Members.Where(member => emails.Contains(member.Email) && member.DocumentType == "Demo identity")
-            .ExecuteUpdateAsync(rows => rows.SetProperty(member => member.PasswordHash, (string?)null));
+        var portalEmails = ApplicantEmails.Append(AdminEmail).ToArray();
+        await db.Members.Where(member =>
+                (emails.Contains(member.Email) && member.DocumentType == "Demo identity") ||
+                (portalEmails.Contains(member.Email) && (member.DocumentType == "Demo identity" ||
+                    member.FullName == "DashLane Operations" || member.Bio == "Sample driver verification applicant.")))
+            .ExecuteUpdateAsync(rows => rows.SetProperty(member => member.PasswordHash, (string?)null)
+                .SetProperty(member => member.DocumentType, "Demo identity"));
         var ids = Enumerable.Range(0, 55).Select(RideId).ToArray();
         await db.PostedRides.Where(ride => ids.Contains(ride.Id) &&
             (ride.Status == PostedRideStatus.Active || ride.Status == PostedRideStatus.Scheduled))

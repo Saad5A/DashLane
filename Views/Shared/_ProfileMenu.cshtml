@@ -42,6 +42,13 @@
                 <span>@label</span><span class="profile-step-status">@(done ? "done" : "pending")</span>
             </a>
         }
+        @if (Model is { IsAdmin: true, IsSuspended: false })
+        {
+            <a class="dropdown-item profile-step" asp-controller="Admin" asp-action="Index">
+                <span class="profile-step-node">@Icon.Get("shield", 14)</span>
+                <span>Admin portal</span>
+            </a>
+        }
         <hr class="dropdown-divider my-2" />
         <form asp-controller="Home" asp-action="SignOut" asp-antiforgery="false" method="post">
             @Html.AntiForgeryToken()

@@ -58,7 +58,7 @@ public partial class RideService
                 p.OriginLatitude >= draft.Pickup.Latitude - .1 && p.OriginLatitude <= draft.Pickup.Latitude + .1 &&
                 p.DestinationLatitude >= draft.Destination.Latitude - .1 && p.DestinationLatitude <= draft.Destination.Latitude + .1 && p.AvailableSeats >= draft.Passengers && p.Vehicle.PassengerCapacity >= draft.Passengers &&
                 p.Vehicle.Tier == draft.Quote.Tier && (!draft.RequiresWheelchairAccess || p.Vehicle.WheelchairAccessible) &&
-                p.Driver.LicenseVerified && p.Driver.BackgroundCheckVerified && p.Driver.Member.PhoneVerified &&
+                p.Driver.LicenseVerified && p.Driver.BackgroundCheckVerified && p.Driver.Member.PhoneVerified && !p.Driver.Member.IsSuspended &&
                 p.Driver.Member.DocumentCheckDecision == "accept" && p.Driver.LicenseExpiry > today &&
                 (p.Driver.VerificationReviewedUtc != null || p.Driver.Member.DocumentType == "Demo identity") &&
                 p.OriginLatitude != null && p.OriginLongitude != null && p.DestinationLatitude != null && p.DestinationLongitude != null &&

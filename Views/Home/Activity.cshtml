@@ -11,6 +11,11 @@
     <link rel="stylesheet" href="~/css/dashboard.css" asp-append-version="true" />
 }
 <section class="activity-page" aria-labelledby="activity-title">
+    @if(Model.Notices.Count > 0) {
+        <section aria-label="Operations notices" class="activity-empty"><h2>Updates from Operations</h2>
+        @foreach(var notice in Model.Notices) { <article><small>@notice.CreatedUtc.ToString("MMM d, HH:mm") UTC</small><p>@notice.Message</p></article> }
+        </section>
+    }
     <a class="activity-back" asp-controller="Home" asp-action="Index">@Icon.Get("arrow-left", 16) Back to Home</a>
     <header data-scroll-reveal><p class="dash-eyebrow">Your journeys, in one place</p><h1 id="activity-title">Recent Trips &amp; Receipts</h1><p>All your bookings and posted rides, newest first. Open a booking for trip and payment details.</p></header>
     @if (Model.Trips.Count == 0)

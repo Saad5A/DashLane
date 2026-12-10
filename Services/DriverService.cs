@@ -18,7 +18,7 @@ public class DriverService(DashLaneContext db, TimeProvider clock, IWebHostEnvir
     public async Task<DriverVerificationStatus> VerificationStatusAsync(int memberId, CancellationToken ct)
     {
         var member = await db.Members.AsNoTracking().SingleOrDefaultAsync(item => item.Id == memberId, ct);
-        if (member == null)
+        if (member == null || member.IsSuspended)
             return new(true, false, false, false, false, false, "Sign in to post a ride.");
 
         var driver = await db.DriverProfiles.AsNoTracking().Include(item => item.Vehicle)
@@ -158,6 +158,10 @@ public class DriverService(DashLaneContext db, TimeProvider clock, IWebHostEnvir
             driver.LicenseVerified = false;
             driver.BackgroundCheckVerified = false;
             driver.VerificationReviewedUtc = null;
+            driver.VerificationStatus = "Pending";
+            driver.ReviewedUtc = null;
+            driver.ReviewedByMemberId = null;
+            driver.ReviewNotes = null;
             if (driver.Availability == DriverAvailability.Available)
                 driver.Availability = DriverAvailability.Offline;
         }
