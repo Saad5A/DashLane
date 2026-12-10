@@ -119,19 +119,12 @@ public class AdminController(DashLaneContext db, DriverService drivers, ILogger<
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> MemberAction(AdminMemberInput input)
     {
-        if (!ModelState.IsValid || input.Action is not ("Verify" or "Suspend" or "Reinstate" or "ClearFlag")) return BadRequest("Choose an action and provide an audit reason.");
+        if (!ModelState.IsValid || input.Action is not ("Suspend" or "Reinstate" or "ClearFlag")) return BadRequest("Choose an action and provide an audit reason.");
         await using var transaction = await db.Database.BeginTransactionAsync();
         var member = await db.Members.SingleOrDefaultAsync(m => m.Id == input.Id);
         if (member == null) return NotFound();
         if (member.IsAdmin && input.Action == "Suspend") return BadRequest("Admin accounts cannot be suspended from this directory.");
-        if (input.Action == "Verify")
-        {
-            if (member.Id == AdminId) return Forbid();
-            member.PhoneVerified = true; member.DocumentCheckDecision = "accept"; member.DocumentCheckedUtc = DateTime.UtcNow;
-            member.DocumentCheckSummary = "Manual admin override: " + input.Reason.Trim();
-
-        }
-        else if(input.Action != "ClearFlag") member.IsSuspended = input.Action == "Suspend";
+        if (input.Action != "ClearFlag") member.IsSuspended = input.Action == "Suspend";
         if (input.Action is "ClearFlag" or "Suspend" or "Reinstate")
         {
             var alerts = await db.ChatModerationAlerts.Where(a => !a.IsResolved && (a.RiderMemberId == member.Id || a.DriverMemberId == member.Id)).ToListAsync();

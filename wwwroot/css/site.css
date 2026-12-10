@@ -252,3 +252,14 @@ html.dl-messenger-open { overflow: hidden; }
   .nav-inbox-badge, .dl-toast, .dl-toast[data-mounted] { transform: none !important; }
 }
 .dl-messenger [hidden] { display: none !important; }
+
+.profile-identity-check {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--ok-soft, #dcfce7);
+  color: var(--ok, #166534);
+}

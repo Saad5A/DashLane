@@ -11,6 +11,7 @@
 <html lang="@currentCulture">
 <head>
     <meta charset="utf-8" />
+    <script src="~/js/night-mode.js" asp-append-version="true"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#09090a" />
     <title>@ViewData["Title"]</title>
@@ -29,6 +30,7 @@
     <link rel="stylesheet" href="~/css/fonts.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/scroll.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/night-mode.css" asp-append-version="true" />
 </head>
 <body class="@ViewData["BodyClass"]">
     <div class="ambient" aria-hidden="true"></div>
@@ -51,6 +53,7 @@
             }
 
             <div class="topbar-end">
+                <partial name="_NightModeToggle" />
                 <div class="lang" id="lang-switch">
                     <button type="button" class="lang-toggle" id="lang-switch-toggle" aria-expanded="false" aria-controls="lang-menu" aria-label="@T("Change language")">
                         @Icon.Get("globe", 14)

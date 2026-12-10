@@ -1,0 +1,17 @@
+@model Member
+@{
+    ViewData["Title"] = T("ID review pending") + " — DashLane";
+    ViewData["Step"] = 4;
+    Layout = "_AuthLayout";
+}
+<div class="setup">
+    <partial name="_SetupSteps" model="Model" />
+    <div class="sheet">
+        <div class="card form-card identity-review-status">
+            <span class="tag tag-accent">@Icon.Get("clock", 15) @T("Pending review")</span>
+            <h1 class="sheet-title">@T("ID review pending")</h1>
+            <p class="sheet-lede">@T("An administrator will review your ID. Once approved, you can finish setting up your account.")</p>
+            <a class="btn btn-primary" asp-controller="Home" asp-action="Index">@T("Check status") @Icon.Get("arrow-right", 16)</a>
+        </div>
+    </div>
+</div>

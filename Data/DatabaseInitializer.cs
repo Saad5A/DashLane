@@ -64,6 +64,26 @@ public static class DatabaseInitializer
             // EnsureCreated only initializes empty databases. Apply missing SQLite tables and indexes
             // from the EF model after upgrading the existing Members table.
             await using var transaction = await connection.BeginTransactionAsync();
+            await using (var checkColumn = connection.CreateCommand())
+            {
+                checkColumn.Transaction = transaction;
+                checkColumn.CommandText = "SELECT COUNT(*) FROM pragma_table_info('Members') WHERE name = 'DocumentAutoCheckDecision'";
+                if (Convert.ToInt64(await checkColumn.ExecuteScalarAsync()) == 0)
+                {
+                    await ExecuteAsync(connection, "ALTER TABLE Members ADD COLUMN DocumentAutoCheckDecision TEXT NULL", transaction);
+                    // Older rows used the same field for automated checks and staff decisions.
+                    await ExecuteAsync(connection, """
+                        UPDATE Members
+                        SET DocumentAutoCheckDecision = DocumentCheckDecision,
+                            DocumentCheckDecision = NULL, OnboardingCompletedUtc = NULL
+                        WHERE COALESCE(DocumentType, '') <> 'Demo identity'
+                          AND COALESCE(DocumentCheckSummary, '') <> 'Approved by staff.'
+                          AND COALESCE(DocumentCheckSummary, '') <> 'Staff rejected this document. Upload a replacement.'
+                          AND (COALESCE(DocumentCheckSummary, '') NOT LIKE 'Manual admin override:%'
+                               OR COALESCE(DocumentFileName, '') = '')
+                        """, transaction);
+                }
+            }
             foreach (var (table, column, type) in new[]
             {
                 ("DriverProfiles", "VerificationStatus", "TEXT NOT NULL DEFAULT 'Pending'"),

@@ -14,14 +14,14 @@
     var finished = Model.OnboardingCompletedUtc.HasValue && done == 4;
     var aboutDone = Model.DateOfBirth.HasValue && !string.IsNullOrWhiteSpace(Model.LegalName);
     var profileDone = Model.ProfileCompletedUtc.HasValue;
-    var idDone = !string.IsNullOrWhiteSpace(Model.DocumentFileName);
+    var idDone = Model.IdentityApproved;
     var languageNames = new Dictionary<string, string> { ["en-CA"] = "English (Canada)", ["fr-CA"] = "Français (Canada)", ["es"] = "Español", ["en-US"] = "English (US)" };
     var notProvided = T("Not provided");
     string Or(string? value, string? fallback = null) => string.IsNullOrWhiteSpace(value) ? (fallback ?? notProvided) : value;
     string Missing(string? value) => string.IsNullOrWhiteSpace(value) ? "is-missing" : "";
     var (checkClass, checkLabel) = Model.DocumentCheckDecision switch
     {
-        "accept" => ("tag-ok", T("Passed automatic check")),
+        "accept" => ("tag-ok", T("ID verified")),
         "review" => ("tag-accent", T("Needs manual review")),
         "reject" => ("tag-err", T("Didn't pass")),
         _ => ("", T("Not checked automatically"))

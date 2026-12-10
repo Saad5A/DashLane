@@ -133,9 +133,16 @@ if (googleOptions.IsConfigured)
 }
 
 builder.Services.AddAuthorization(options => options.AddPolicy("Operations", policy =>
-    policy.RequireAuthenticatedUser().RequireAssertion(context =>
-        int.TryParse(context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var memberId) &&
-        builder.Configuration.GetSection("Operations:MemberIds").Get<int[]>()?.Contains(memberId) == true)));
+    policy.RequireAuthenticatedUser().RequireAssertion(async context =>
+    {
+        if (context.Resource is not HttpContext http ||
+            !int.TryParse(context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var memberId))
+            return false;
+
+        var member = await http.RequestServices.GetRequiredService<MembershipService>().FindAsync(memberId);
+        return member is { DeletedUtc: null, IsSuspended: false } &&
+            (member.IsAdmin || builder.Configuration.GetSection("Operations:MemberIds").Get<int[]>()?.Contains(memberId) == true);
+    })));
 builder.Services.AddControllersWithViews();
 builder.Services.AddSignalR(options => options.MaximumReceiveMessageSize = 8 * 1024);
 builder.Services.AddSingleton<DashLane.Hubs.TripChatPublisher>();
@@ -190,6 +197,27 @@ app.UseRequestLocalization();
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+app.Use(async (context, next) =>
+{
+    var controller = context.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor>()?.ControllerName;
+    var isTripHub = context.Request.Path.StartsWithSegments("/hubs/trip-chat");
+    if ((controller is "Driver" or "Rides" or "DriverApi" or "RidesApi" || isTripHub) &&
+        context.User.Identity?.IsAuthenticated == true &&
+        int.TryParse(context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var memberId))
+    {
+        var member = await context.RequestServices.GetRequiredService<MembershipService>().FindAsync(memberId);
+        if (member is { IdentityApproved: false })
+        {
+            if (controller is "DriverApi" or "RidesApi" || isTripHub)
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            else
+                context.Response.Redirect(context.Request.PathBase + "/");
+            return;
+        }
+    }
+    await next();
+});
 
 app.MapControllerRoute(
     name: "default",

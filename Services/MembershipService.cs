@@ -31,7 +31,7 @@ public class MembershipService
         var documents = await realMembers.CountAsync(m => m.DocumentFileName != null && m.DocumentFileName != "");
         var completed = await realMembers.CountAsync(m =>
             m.OnboardingCompletedUtc != null && m.PhoneVerified && m.ProfileCompletedUtc != null &&
-            m.DateOfBirth != null && m.DocumentFileName != null && m.DocumentFileName != "");
+            m.DateOfBirth != null && m.DocumentCheckDecision == "accept" && m.DocumentFileName != null && m.DocumentFileName != "");
         return (members, phone, documents, completed);
     }
 
@@ -261,6 +261,7 @@ public class MembershipService
     {
         member.OnboardingCompletedUtc = null;
         member.DocumentCheckDecision = null;
+        member.DocumentAutoCheckDecision = null;
         member.DocumentCheckSummary = null;
         member.DocumentCheckId = null;
         member.DocumentCheckedUtc = null;

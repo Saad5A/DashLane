@@ -17,9 +17,11 @@ public sealed class OperationsController(DashLaneContext db, MembershipService m
     [HttpGet]
     public async Task<IActionResult> Index(CancellationToken ct)
     {
-        ViewData["Identities"] = await db.Members.AsNoTracking().Where(member =>
-            member.DocumentFileName != null && (member.DocumentCheckDecision == null || member.DocumentCheckDecision == "review"))
-            .OrderBy(member => member.DocumentSubmittedUtc).Take(100).ToListAsync(ct);
+        ViewData["Identities"] = await IsAdminAsync()
+            ? await db.Members.AsNoTracking().Where(member =>
+                member.DeletedUtc == null && member.DocumentFileName != null && member.DocumentCheckDecision == null)
+                .OrderBy(member => member.DocumentSubmittedUtc).Take(100).ToListAsync(ct)
+            : [];
         ViewData["Drivers"] = await db.DriverProfiles.AsNoTracking().Include(driver => driver.Member).Where(driver =>
             driver.LicenseDocumentUrl != null && driver.VerificationReviewedUtc == null)
             .OrderBy(driver => driver.Id).Take(100).ToListAsync(ct);
@@ -30,9 +32,14 @@ public sealed class OperationsController(DashLaneContext db, MembershipService m
         return View();
     }
 
+    private async Task<bool> IsAdminAsync() =>
+        int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) &&
+        await membership.FindAsync(id) is { IsAdmin: true, IsSuspended: false, DeletedUtc: null };
+
     [HttpGet]
     public async Task<IActionResult> IdentityDocument(int id, CancellationToken ct)
     {
+        if (!await IsAdminAsync()) return Forbid();
         var member = await db.Members.FindAsync([id], ct);
         var path = member == null ? null : membership.MemberFilePath(member, member.DocumentFileName);
         if (path == null) return NotFound();
@@ -53,15 +60,18 @@ public sealed class OperationsController(DashLaneContext db, MembershipService m
     }
 
     [HttpPost]
-    public async Task<IActionResult> ReviewIdentity(int id, string document, bool approved, CancellationToken ct)
+    public async Task<IActionResult> ReviewIdentity(int id, string document, bool? approved, CancellationToken ct)
     {
-        if (IsSelf(id)) return Forbid();
-        var count = await db.Members.Where(member => member.Id == id && member.DocumentFileName != null &&
-                member.DocumentFileName == document && (member.DocumentCheckDecision == null || member.DocumentCheckDecision == "review"))
+        if (IsSelf(id) || !await IsAdminAsync()) return Forbid();
+        if (!ModelState.IsValid || approved is not bool approve) return BadRequest();
+        var member = await db.Members.FindAsync([id], ct);
+        if (member == null || membership.MemberFilePath(member, member.DocumentFileName) == null) return NotFound();
+        var count = await db.Members.Where(member => member.Id == id && member.DeletedUtc == null &&
+                member.DocumentFileName == document && member.DocumentCheckDecision == null)
             .ExecuteUpdateAsync(rows => rows
-                .SetProperty(member => member.DocumentCheckDecision, approved ? "accept" : "reject")
+                .SetProperty(member => member.DocumentCheckDecision, approve ? "accept" : "reject")
                 .SetProperty(member => member.DocumentCheckedUtc, clock.GetUtcNow().UtcDateTime)
-                .SetProperty(member => member.DocumentCheckSummary, approved ? "Approved by staff." : "Staff rejected this document. Upload a replacement."),
+                .SetProperty(member => member.DocumentCheckSummary, approve ? "Approved by staff." : "Staff rejected this document. Upload a replacement."),
                 ct);
         if (count == 0) return Conflict();
         logger.LogInformation("Operator {OperatorId} saved a verification decision for record {RecordId}",

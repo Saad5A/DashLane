@@ -154,7 +154,7 @@
                 </div>
                 <div class="preview-badges">
                     <span class="tag @(Model.PhoneVerified ? "tag-ok" : "")">@Icon.Get(Model.PhoneVerified ? "check" : "phone", 12) @(Model.PhoneVerified ? T("Phone verified") : T("Phone pending"))</span>
-                    <span class="tag @(string.IsNullOrEmpty(Model.DocumentFileName) ? "" : "tag-ok")">@Icon.Get("id-card", 12) @(string.IsNullOrEmpty(Model.DocumentFileName) ? T("ID pending") : T("ID submitted"))</span>
+                    <span class="tag @(Model.IdentityApproved ? "tag-ok" : "")">@Icon.Get(Model.IdentityApproved ? "check" : "id-card", 12) @(Model.IdentityApproved ? T("ID verified") : T("ID pending"))</span>
                 </div>
                 <p class="preview-bio @(hasBio ? "" : "is-empty")" id="previewBio">@(hasBio ? Model.Bio : T("Your bio will appear here."))</p>
                 <div class="preview-langs" id="previewLangChips">

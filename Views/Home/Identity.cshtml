@@ -15,9 +15,9 @@
     };
     var (checkClass, checkLabel) = Model.DocumentCheckDecision switch
     {
-        "accept" => ("tag-ok", T("Passed automatic check")),
+        "accept" => ("tag-ok", T("ID verified")),
         "review" => ("tag-accent", T("Needs manual review")),
-        "reject" => ("tag-err", T("Didn't pass")),
+        "reject" => ("tag-err", T("ID rejected")),
         _ => ("", T("Not checked automatically"))
     };
 }
@@ -67,7 +67,7 @@
                 <section class="form-section is-stacked">
                     <div>
                         <h2 class="fs-title">@T("Upload")</h2>
-                        <p class="fs-sub">@T("Photo page or front side. All four corners visible, no glare. Photos get an automatic check; PDFs are reviewed manually.")</p>
+                        <p class="fs-sub">@T("Photo page or front side. All four corners visible, no glare. An administrator reviews every submission.")</p>
                     </div>
 
                     <label class="drop" id="doc-drop" for="documentFile">

@@ -39,8 +39,11 @@ public class Member
     public string? DocumentFileName { get; set; }
     public DateTime? DocumentSubmittedUtc { get; set; }
 
-    /// <summary>Automated document check result: accept, review, reject, or null when no check ran.</summary>
+    /// <summary>Staff decision for the current document. A null decision is pending.</summary>
     public string? DocumentCheckDecision { get; set; }
+    public string? DocumentAutoCheckDecision { get; set; }
+    public bool IdentityApproved => DocumentCheckDecision == "accept";
+    public bool IdentityPending => !string.IsNullOrEmpty(DocumentFileName) && DocumentCheckDecision == null;
     public string? DocumentCheckSummary { get; set; }
     public string? DocumentCheckId { get; set; }
     public DateTime? DocumentCheckedUtc { get; set; }
@@ -81,7 +84,7 @@ public class Member
             if (DateOfBirth.HasValue && !string.IsNullOrWhiteSpace(LegalName)) count++;
             if (ProfileCompletedUtc.HasValue) count++;
             if (PhoneVerified) count++;
-            if (!string.IsNullOrWhiteSpace(DocumentFileName)) count++;
+            if (IdentityApproved) count++;
             return count;
         }
     }

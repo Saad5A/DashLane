@@ -13,6 +13,7 @@
 <html lang="en">
 <head>
     <meta charset="utf-8" />
+    <script src="~/js/night-mode.js" asp-append-version="true"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>@ViewData["Title"] - DashLane Admin</title>
     <link rel="stylesheet" href="~/css/fonts.css" asp-append-version="true" />
@@ -22,6 +23,7 @@
     {
         <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     }
+    <link rel="stylesheet" href="~/css/night-mode.css" asp-append-version="true" />
 </head>
 <body class="admin-shell">
     <header class="ops-header">
@@ -41,7 +43,9 @@
                         }
                     </a>
                 }
+                <a asp-controller="Operations" asp-action="Index">@Icon.Get("id-card", 17) Identity review</a>
             </nav>
+            <partial name="_NightModeToggle" />
             <a class="btn btn-secondary ops-return" asp-controller="Home" asp-action="Index">
                 Back to DashLane @Icon.Get("arrow-right", 15)
             </a>

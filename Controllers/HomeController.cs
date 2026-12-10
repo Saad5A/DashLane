@@ -46,7 +46,7 @@ public class HomeController : Controller
         if (User.Identity?.IsAuthenticated == true)
         {
             var member = await CurrentMember();
-            return member.OnboardingCompletedUtc.HasValue
+            return member.OnboardingCompletedUtc.HasValue && member.IdentityApproved
                 ? await MemberHomeAsync(member)
                 : ResumeSetup(member);
         }
@@ -69,6 +69,7 @@ public class HomeController : Controller
     public async Task<IActionResult> Activity()
     {
         var member = await CurrentMember();
+        if (!member.IdentityApproved) return ResumeSetup(member);
         var ct = HttpContext.RequestAborted;
         var bookings = await _db.RideBookings.AsNoTracking()
             .Where(r => r.RiderId == member.Id ||
@@ -117,7 +118,7 @@ public class HomeController : Controller
             ProfilePhotoUrl = string.IsNullOrWhiteSpace(member.PhotoFileName) ? null : Url.Action(nameof(Photo)),
             IsPhoneVerified = member.PhoneVerified,
             IsAgeVerified = member.DateOfBirth is DateOnly dob && Age(dob) >= 18,
-            IsIdVerified = member.DocumentCheckDecision == "accept",
+            IsIdVerified = member.IdentityApproved,
             IsDriverVerified = driver is { LicenseVerified: true, BackgroundCheckVerified: true } && member.PhoneVerified,
             AverageRating = ratings.Count == 0 ? 0 : ratings.Average(), RatingCount = ratings.Count,
             TotalTripsCount = await trips.CountAsync(r => r.Status == RideStatus.Completed, ct) +
@@ -522,10 +523,11 @@ public class HomeController : Controller
 
     [Authorize]
     [HttpGet]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> Identity()
     {
         var member = await CurrentMember();
-        return Gate(member, 4) ?? View(member);
+        return Gate(member, 4) ?? (member.IdentityPending ? View("IdentityPending", member) : View(member));
     }
 
     [Authorize]
@@ -538,6 +540,8 @@ public class HomeController : Controller
         {
             return blockedIdentity;
         }
+
+        if (member.IdentityPending) return RedirectToAction(nameof(Identity));
 
         string? previousDocument = null;
         var allowed = new[] { "Driver's Licence", "Passport", "Provincial Photo ID" };
@@ -577,19 +581,25 @@ public class HomeController : Controller
             }
         }
 
+        if (member.DocumentCheckDecision == "reject" && (document == null || document.Length == 0))
+        {
+            ViewData["Notice"] = Text.T("Upload a replacement document.");
+            return View(member);
+        }
+
         var documentChanged = (document != null && document.Length > 0) || member.DocumentType != documentType;
         member.DocumentType = documentType;
         member.IssuingCountry = "Canada";
         member.DocumentSubmittedUtc = DateTime.UtcNow;
 
-        if (documentChanged || member.DocumentCheckedUtc == null)
+        if (documentChanged)
         {
             MembershipService.ClearDocumentCheck(member);
             var path = _membership.MemberFilePath(member, member.DocumentFileName);
             var check = path == null
                 ? new IdCheckResult(null, "The automatic check couldn't run. Your document will be reviewed manually.", null)
                 : await _idVerifier.CheckAsync(member, path, documentType, HttpContext.RequestAborted);
-            member.DocumentCheckDecision = check.Decision;
+            member.DocumentAutoCheckDecision = check.Decision;
             member.DocumentCheckSummary = check.Summary;
             member.DocumentCheckId = check.TransactionId;
             member.DocumentCheckedUtc = check.Ran ? DateTime.UtcNow : null;
@@ -597,18 +607,13 @@ public class HomeController : Controller
 
             _membership.DeleteMemberFile(member, previousDocument);
 
-            if (check.Decision == "reject")
-            {
-                ViewData["Notice"] = Text.CheckSummary(check.Summary) + " " + Text.T("Upload a clearer photo of a valid, unexpired document.");
-                return View(member);
-            }
         }
         else
         {
             await _membership.SaveAsync(member);
         }
 
-        return RedirectToAction(nameof(Review));
+        return RedirectToAction(member.IdentityApproved ? nameof(Review) : nameof(Identity));
     }
 
     [Authorize]
@@ -636,7 +641,7 @@ public class HomeController : Controller
             return View("Review", member);
         }
 
-        if (member.DocumentCheckDecision != "accept")
+        if (!member.IdentityApproved)
         {
             ViewData["Notice"] = "Your identity document must be approved before you can complete setup.";
             return View("Review", member);
@@ -765,12 +770,13 @@ public class HomeController : Controller
         if (!member.DateOfBirth.HasValue || string.IsNullOrWhiteSpace(member.LegalName)) return 1;
         if (!member.ProfileCompletedUtc.HasValue) return 2;
         if (!member.PhoneVerified) return 3;
-        if (string.IsNullOrWhiteSpace(member.DocumentFileName)) return 4;
+        if (!member.IdentityApproved) return 4;
         return 5;
     }
 
     private IActionResult? Gate(Member member, int step)
     {
+        if (member.IdentityPending && step != 4) return RedirectToAction(nameof(Identity));
         var open = FirstOpenStep(member);
         if (step <= open)
         {
@@ -783,7 +789,7 @@ public class HomeController : Controller
 
     private IActionResult ResumeSetup(Member member)
     {
-        if (member.OnboardingCompletedUtc.HasValue) return RedirectToAction(nameof(Index));
+        if (member.OnboardingCompletedUtc.HasValue && member.IdentityApproved) return RedirectToAction(nameof(Index));
         var open = FirstOpenStep(member);
         if (open == 5)
         {

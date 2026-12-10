@@ -15,6 +15,7 @@
 <html lang="en">
 <head>
     <meta charset="utf-8" />
+    <script src="~/js/night-mode.js" asp-append-version="true"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - DashLane</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
@@ -24,12 +25,14 @@
     <link rel="stylesheet" href="~/DashLane.styles.css" asp-append-version="true" />
     @await RenderSectionAsync("Styles", required: false)
     @if (isDriver) { <script src="~/js/driver-map-controls.js" asp-append-version="true" defer></script> }
+    <link rel="stylesheet" href="~/css/night-mode.css" asp-append-version="true" />
 </head>
 <body class="@(ViewData["Dashboard"] as bool? == true ? "dashboard-shell" : "")">
     <header>
         <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
             <div class="container-fluid">
                 <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">@Icon.Logo(26)<span>DashLane</span></a>
+                <partial name="_NightModeToggle" />
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
                         aria-expanded="false" aria-label="Toggle navigation">
                     <span class="navbar-toggler-icon"></span>

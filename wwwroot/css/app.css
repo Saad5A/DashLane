@@ -3035,3 +3035,9 @@ kbd, .kbd {
   .chip { height: 34px; }
 }
 .legal-section code, .legal-table code { overflow-wrap: anywhere; }
+
+.identity-review-status {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+}

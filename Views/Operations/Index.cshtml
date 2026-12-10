@@ -27,6 +27,10 @@
     {
         <article class="border rounded p-3 mb-3">
             <h3>@member.LegalName</h3>
+            @if (member.DocumentAutoCheckDecision is { } scan)
+            {
+                <p>Automated check: @scan</p>
+            }
             <p>@member.DocumentType · <a asp-action="IdentityDocument" asp-route-id="@member.Id">Download document</a></p>
             <form asp-action="ReviewIdentity" method="post">
                 <input type="hidden" name="id" value="@member.Id" />

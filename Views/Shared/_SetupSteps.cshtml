@@ -6,7 +6,7 @@
         (1, "About you", "AboutYou", Model.DateOfBirth.HasValue && !string.IsNullOrWhiteSpace(Model.LegalName)),
         (2, "Profile", "Profile", Model.ProfileCompletedUtc.HasValue),
         (3, "Phone", "Contact", Model.PhoneVerified),
-        (4, "Identity", "Identity", !string.IsNullOrWhiteSpace(Model.DocumentFileName)),
+        (4, "Identity", "Identity", Model.IdentityApproved),
         (5, "Review", "Review", Model.OnboardingCompletedUtc.HasValue),
     };
     var done = Model.CompletedSteps;

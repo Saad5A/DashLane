@@ -9,7 +9,7 @@
         ("About you", "AboutYou", Model.DateOfBirth.HasValue && !string.IsNullOrWhiteSpace(Model.LegalName)),
         ("Profile", "Profile", Model.ProfileCompletedUtc.HasValue),
         ("Phone", "Contact", Model.PhoneVerified),
-        ("Identity", "Identity", !string.IsNullOrWhiteSpace(Model.DocumentFileName)),
+        ("Identity", "Identity", Model.IdentityApproved),
         ("Review", "Review", Model.OnboardingCompletedUtc.HasValue)
     };
     var firstPending = Array.FindIndex(steps, step => !step.Item3);
@@ -26,6 +26,10 @@
                 <span aria-hidden="true">@initials</span>
             }
         </span>
+        @if (Model.IdentityApproved)
+        {
+            <span class="tag tag-ok profile-identity-check" aria-label="@T("ID verified")" title="@T("ID verified")">@Icon.Get("check", 12)</span>
+        }
         @Icon.Get("chevron-down", 14, "profile-chevron")
     </button>
     <div class="dropdown-menu dropdown-menu-end profile-popover" id="profile-menu-popover" aria-labelledby="profile-menu-trigger">
