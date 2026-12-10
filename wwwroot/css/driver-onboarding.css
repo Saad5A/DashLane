@@ -339,12 +339,11 @@ body:has(.post-ride-page.rider-workflow) {
 }
 
 /* Porcelain, amber and charcoal from DESIGN.md, scoped to the driver workflow. */
-body:has(.post-ride-page.rider-workflow) { background: #f5f5f3; }
 .post-ride-page.rider-workflow { --bg: #f5f5f3; --ok-fill: #16a34a; --r-xs: 4px; font-variant-numeric: tabular-nums; }
 .post-ride-page h1, .post-ride-page h2, .post-ride-page h3, .post-ride-page legend { font-family: var(--sans); font-weight: 600; letter-spacing: -.025em; }
 .post-ride-page .ride-grid { grid-template-columns: minmax(0,58fr) minmax(0,42fr); gap: 24px; }
 .post-ride-page .ride-selector { gap: 22px; }
-.post-ride-page .ride-card { background: #fff; border: 1px solid var(--line-2); box-shadow: none; border-radius: var(--r-lg, 12px); }
+.post-ride-page .ride-card { background: var(--surface); border: 1px solid var(--line-2); box-shadow: none; border-radius: var(--r-lg, 12px); }
 .post-ride-page .post-card, .post-ride-page .post-summary, .post-ride-page .post-placeholder { padding: 24px; }
 .post-editorial-heading { display: grid; gap: 8px; }
 .post-ride-page .post-lede, .post-ride-page header > p { color: var(--text-2); font-size: 14px; line-height: 1.6; }

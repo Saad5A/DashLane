@@ -60,7 +60,7 @@
 /* The real map follows the trip summary. */
 .stitch-status .trip-status-hero { order: -3; }
 .stitch-status .trip-route-card { min-height: 0; display: grid; gap: 14px; }
-.trip-live-map { height: 380px; border-radius: var(--r-lg, 12px); overflow: hidden; border: 1px solid var(--line-2); background: #efefed; }
+.trip-live-map { height: 380px; border-radius: var(--r-lg, 12px); overflow: hidden; border: 1px solid var(--line-2); background: var(--surface-2); }
 .trip-map-meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; }
 .trip-map-meta div { padding: 10px 14px; border-radius: var(--r-sm, 6px); background: var(--surface-2); border: 1px solid var(--line); }
 .trip-map-meta dt { font-size: 11.5px; font-weight: 400; color: var(--text-3); }

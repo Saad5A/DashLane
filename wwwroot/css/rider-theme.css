@@ -1,5 +1,5 @@
 ﻿/* Ride workflows inherit the asphalt + lane-paint system. */
-body:has(.rider-workflow) { background: #f5f5f3; font-family: "Geist", system-ui, sans-serif; }
+body:has(.rider-workflow) { background: var(--bg, #f5f5f3); font-family: "Geist", system-ui, sans-serif; }
 .rider-workflow {
     --bg: #f5f5f3; --bg-raised: #ffffff; --surface: #ffffff; --surface-2: #efefed; --surface-3: #e3e3df;
     --line: rgba(11,11,10,.08); --line-2: rgba(11,11,10,.13); --line-3: rgba(11,11,10,.24);
