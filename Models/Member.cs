@@ -44,6 +44,7 @@ public class Member
     public string? DocumentAutoCheckDecision { get; set; }
     public bool IdentityApproved => DocumentCheckDecision == "accept";
     public bool IdentityPending => !string.IsNullOrEmpty(DocumentFileName) && DocumentCheckDecision == null;
+    public bool IdentityStepComplete => IdentityApproved || IdentityPending;
     public string? DocumentCheckSummary { get; set; }
     public string? DocumentCheckId { get; set; }
     public DateTime? DocumentCheckedUtc { get; set; }
@@ -84,7 +85,7 @@ public class Member
             if (DateOfBirth.HasValue && !string.IsNullOrWhiteSpace(LegalName)) count++;
             if (ProfileCompletedUtc.HasValue) count++;
             if (PhoneVerified) count++;
-            if (IdentityApproved) count++;
+            if (IdentityStepComplete) count++;
             return count;
         }
     }

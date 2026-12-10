@@ -207,7 +207,7 @@ app.Use(async (context, next) =>
         int.TryParse(context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var memberId))
     {
         var member = await context.RequestServices.GetRequiredService<MembershipService>().FindAsync(memberId);
-        if (member is { IdentityApproved: false })
+        if (member is { IdentityStepComplete: false })
         {
             if (controller is "DriverApi" or "RidesApi" || isTripHub)
                 context.Response.StatusCode = StatusCodes.Status403Forbidden;

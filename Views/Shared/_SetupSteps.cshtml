@@ -6,7 +6,7 @@
         (1, "About you", "AboutYou", Model.DateOfBirth.HasValue && !string.IsNullOrWhiteSpace(Model.LegalName)),
         (2, "Profile", "Profile", Model.ProfileCompletedUtc.HasValue),
         (3, "Phone", "Contact", Model.PhoneVerified),
-        (4, "Identity", "Identity", Model.IdentityApproved),
+        (4, "Identity", "Identity", Model.IdentityStepComplete),
         (5, "Review", "Review", Model.OnboardingCompletedUtc.HasValue),
     };
     var done = Model.CompletedSteps;
@@ -41,7 +41,7 @@
                         <span>@T(label)</span>
                         @if (isDone)
                         {
-                            <span class="step-state">@T("done")</span>
+                            <span class="step-state">@(n == 4 && Model.IdentityPending ? T("Pending review") : T("done"))</span>
                         }
                     </a>
                 }

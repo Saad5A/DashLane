@@ -379,7 +379,7 @@
   "members so far": "membres jusqu’ici",
   "ID review pending": "Vérification de la pièce d’identité en attente",
   "Pending review": "En attente de vérification",
-  "An administrator will review your ID. Once approved, you can finish setting up your account.": "Un administrateur vérifiera votre pièce d’identité. Après approbation, vous pourrez terminer la configuration de votre compte.",
+  "You can use DashLane while an administrator reviews your ID. Your account will show as verified after approval.": "Vous pouvez utiliser DashLane pendant qu’un administrateur examine votre pièce d’identité. Votre compte sera indiqué comme vérifié après approbation.",
   "Check status": "Vérifier le statut",
   "Upload a replacement document.": "Téléversez un document de remplacement.",
   "ID rejected": "Pièce d’identité refusée",

@@ -46,7 +46,7 @@ public class HomeController : Controller
         if (User.Identity?.IsAuthenticated == true)
         {
             var member = await CurrentMember();
-            return member.OnboardingCompletedUtc.HasValue && member.IdentityApproved
+            return member.OnboardingCompletedUtc.HasValue && member.IdentityStepComplete
                 ? await MemberHomeAsync(member)
                 : ResumeSetup(member);
         }
@@ -69,7 +69,7 @@ public class HomeController : Controller
     public async Task<IActionResult> Activity()
     {
         var member = await CurrentMember();
-        if (!member.IdentityApproved) return ResumeSetup(member);
+        if (!member.IdentityStepComplete) return ResumeSetup(member);
         var ct = HttpContext.RequestAborted;
         var bookings = await _db.RideBookings.AsNoTracking()
             .Where(r => r.RiderId == member.Id ||
@@ -613,7 +613,7 @@ public class HomeController : Controller
             await _membership.SaveAsync(member);
         }
 
-        return RedirectToAction(member.IdentityApproved ? nameof(Review) : nameof(Identity));
+        return RedirectToAction(member.IdentityStepComplete ? nameof(Review) : nameof(Identity));
     }
 
     [Authorize]
@@ -638,12 +638,6 @@ public class HomeController : Controller
         if (member.CompletedSteps < 4)
         {
             ViewData["Notice"] = Text.T("Finish each onboarding step before completing setup.");
-            return View("Review", member);
-        }
-
-        if (!member.IdentityApproved)
-        {
-            ViewData["Notice"] = "Your identity document must be approved before you can complete setup.";
             return View("Review", member);
         }
 
@@ -770,13 +764,12 @@ public class HomeController : Controller
         if (!member.DateOfBirth.HasValue || string.IsNullOrWhiteSpace(member.LegalName)) return 1;
         if (!member.ProfileCompletedUtc.HasValue) return 2;
         if (!member.PhoneVerified) return 3;
-        if (!member.IdentityApproved) return 4;
+        if (!member.IdentityStepComplete) return 4;
         return 5;
     }
 
     private IActionResult? Gate(Member member, int step)
     {
-        if (member.IdentityPending && step != 4) return RedirectToAction(nameof(Identity));
         var open = FirstOpenStep(member);
         if (step <= open)
         {
@@ -789,7 +782,7 @@ public class HomeController : Controller
 
     private IActionResult ResumeSetup(Member member)
     {
-        if (member.OnboardingCompletedUtc.HasValue && member.IdentityApproved) return RedirectToAction(nameof(Index));
+        if (member.OnboardingCompletedUtc.HasValue && member.IdentityStepComplete) return RedirectToAction(nameof(Index));
         var open = FirstOpenStep(member);
         if (open == 5)
         {

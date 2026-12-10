@@ -14,7 +14,7 @@
     var finished = Model.OnboardingCompletedUtc.HasValue && done == 4;
     var aboutDone = Model.DateOfBirth.HasValue && !string.IsNullOrWhiteSpace(Model.LegalName);
     var profileDone = Model.ProfileCompletedUtc.HasValue;
-    var idDone = Model.IdentityApproved;
+    var idDone = Model.IdentityStepComplete;
     var languageNames = new Dictionary<string, string> { ["en-CA"] = "English (Canada)", ["fr-CA"] = "Français (Canada)", ["es"] = "Español", ["en-US"] = "English (US)" };
     var notProvided = T("Not provided");
     string Or(string? value, string? fallback = null) => string.IsNullOrWhiteSpace(value) ? (fallback ?? notProvided) : value;
@@ -22,6 +22,7 @@
     var (checkClass, checkLabel) = Model.DocumentCheckDecision switch
     {
         "accept" => ("tag-ok", T("ID verified")),
+        null when Model.IdentityPending => ("tag-accent", T("Pending review")),
         "review" => ("tag-accent", T("Needs manual review")),
         "reject" => ("tag-err", T("Didn't pass")),
         _ => ("", T("Not checked automatically"))
@@ -142,7 +143,7 @@
                             <div><dt>@T("Document")</dt><dd class="@Missing(Model.DocumentType)">@(string.IsNullOrWhiteSpace(Model.DocumentType) ? T("Not selected") : T(Model.DocumentType))</dd></div>
                             <div><dt>@T("Issued in")</dt><dd>@T("Canada")</dd></div>
                         </dl>
-                        @if (idDone && !string.IsNullOrWhiteSpace(Model.DocumentCheckSummary))
+                        @if (Model.IdentityApproved && !string.IsNullOrWhiteSpace(Model.DocumentCheckSummary))
                         {
                             <p class="review-bio">@CheckSummary(Model.DocumentCheckSummary)</p>
                         }

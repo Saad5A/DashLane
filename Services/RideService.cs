@@ -49,7 +49,9 @@ public partial class RideService(DashLaneContext db, TimeProvider clock, Locatio
     public async Task<DispatchResult?> DispatchAsync(int riderId, RideDispatchRequest request, CancellationToken ct)
     {
         if (!await db.Members.AnyAsync(member => member.Id == riderId && member.DeletedUtc == null &&
-            member.OnboardingCompletedUtc != null && member.PhoneVerified && member.DocumentCheckDecision == "accept", ct))
+            member.OnboardingCompletedUtc != null && member.PhoneVerified &&
+            (member.DocumentCheckDecision == "accept" ||
+                (member.DocumentCheckDecision == null && !string.IsNullOrEmpty(member.DocumentFileName))), ct))
             return null;
         if (request.RequestId == Guid.Empty || request.Tier is not VehicleTier tier || !Enum.IsDefined(tier) ||
             request.DestinationLatitude is not >= -90 or not <= 90 ||
@@ -304,8 +306,10 @@ public partial class RideService(DashLaneContext db, TimeProvider clock, Locatio
 
         var now = clock.GetUtcNow().UtcDateTime;
         if (!await db.Members.AnyAsync(member => member.Id == riderId && member.DeletedUtc == null &&
-            member.OnboardingCompletedUtc != null && member.PhoneVerified && member.DocumentCheckDecision == "accept", ct))
-            return new(null, "Complete your account, phone and identity verification before booking.");
+            member.OnboardingCompletedUtc != null && member.PhoneVerified &&
+            (member.DocumentCheckDecision == "accept" ||
+                (member.DocumentCheckDecision == null && !string.IsNullOrEmpty(member.DocumentFileName))), ct))
+            return new(null, "Complete account setup, verify your phone, and submit your ID before booking.");
         var scheduledDispatch = draft.PostedRideId == null && draft.ScheduledUtc > now;
         if (draft.Confirmation == null || draft.ScheduledUtc <= now ||
             (!scheduledDispatch && draft.Confirmation.DriverId is not > 0))
