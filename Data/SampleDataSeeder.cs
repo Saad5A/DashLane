@@ -109,7 +109,7 @@ public static class SampleDataSeeder
                     DestinationLatitude = destination.Latitude, DestinationLongitude = destination.Longitude,
                     DistanceKm = distance, DurationMin = duration,
                     DepartureTime = TimeZoneInfo.ConvertTimeToUtc(localDeparture, eastern),
-                    AvailableSeats = 1 + slot % 4, EstimatedPricePerSeat = FareSchedule.Money(Math.Clamp(5m + distance * .25m, 6m, 22m)),
+                    AvailableSeats = 1 + slot % 4, EstimatedPricePerSeat = FareSchedule.EstimateSeatPrice(driver.Vehicle.Tier, distance, duration),
                     AutoApproveRiders = true, Status = PostedRideStatus.Active, CreatedUtc = now,
                     PickupInstructions = "Demo trip: meet at the public passenger pickup area. Route metrics are estimates.",
                     LuggageAllowance = "Carry-On" });

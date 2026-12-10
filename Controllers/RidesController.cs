@@ -39,6 +39,7 @@ public class RidesController(IRideService rides, TimeProvider clock, IMembership
                 OriginAddress = draft.Pickup.Address, OriginLatitude = draft.Pickup.Latitude, OriginLongitude = draft.Pickup.Longitude,
                 DestinationAddress = draft.Destination.Address, DestinationLatitude = draft.Destination.Latitude, DestinationLongitude = draft.Destination.Longitude,
                 Tier = draft.Quote.Tier, Passengers = draft.Passengers, RequiresWheelchairAccess = draft.RequiresWheelchairAccess,
+                RiderPrice = draft.RiderChoseFare ? draft.Quote.Fare : null,
                 ScheduledLocal = draft.ScheduledUtc is DateTime utc
                     ? TimeZoneInfo.ConvertTimeFromUtc(utc, Toronto).ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture) : null };
         }
@@ -97,16 +98,26 @@ public class RidesController(IRideService rides, TimeProvider clock, IMembership
         var quotes = await rides.QuoteAsync(RideRouteCatalog.QuoteRequest(route, form.Passengers, form.RequiresWheelchairAccess), ct);
         var quote = quotes.SingleOrDefault(q => q.Tier == form.Tier);
         if (quote == null) ModelState.AddModelError("Form.Tier", "Choose a tier that supports your passenger and accessibility needs.");
-        if (intent == "continue" && quote != null && form.ExpectedFare == quote.Fare && form.ExpectedSurge == quote.SurgeMultiplier)
+        if (quote != null && form.RiderPrice is decimal price &&
+            (price <= 0 || price > quote.Fare || FareSchedule.Money(price) != price))
+            ModelState.AddModelError("Form.RiderPrice", $"Enter a price from $0.01 to {quote.Fare.ToString("C", CultureInfo.GetCultureInfo("en-CA"))} CAD, using up to two decimal places.");
+        if (intent == "continue" && ModelState.IsValid && quote != null &&
+            form.ExpectedFare == quote.Fare && form.ExpectedSurge == quote.SurgeMultiplier)
         {
+            var lockedQuote = form.RiderPrice is decimal chosen
+                ? TierFare.Fixed(quote.Tier, chosen)
+                : quote;
             var draft = new RideDraft(resolved!.Origin, resolved.Destination,
                 route with { Points = Thin(route.Points, 80) },
-                quote, form.Passengers, form.RequiresWheelchairAccess, scheduled, clock.GetUtcNow()) { Id = Guid.NewGuid() };
+                lockedQuote, form.Passengers, form.RequiresWheelchairAccess, scheduled, clock.GetUtcNow())
+            {
+                Id = Guid.NewGuid(), RiderChoseFare = form.RiderPrice.HasValue
+            };
             TempData[DraftKey] = JsonSerializer.Serialize(draft);
             return RedirectToAction(nameof(Confirm));
         }
-        if (intent == "continue" && quote != null)
-            ModelState.AddModelError("", "Review the current fare below, then continue to confirm it.");
+        if (intent == "continue" && ModelState.IsValid && quote != null)
+            ModelState.AddModelError("", "Review the current maximum below, then continue to confirm your fare.");
         form.ExpectedFare = quote?.Fare; form.ExpectedSurge = quote?.SurgeMultiplier;
         ModelState.Remove("Form.ExpectedFare"); ModelState.Remove("Form.ExpectedSurge");
         return View("Request", RideRouteCatalog.View with { Form = form, Quotes = quotes, Preview = route });

@@ -21,6 +21,7 @@ public class RideRequestForm : LocationRouteInput
     public string? ScheduledLocal { get; set; }
     public decimal? DistanceKm { get; set; }
     public decimal? DurationMinutes { get; set; }
+    public decimal? RiderPrice { get; set; }
     public decimal? ExpectedFare { get; set; }
     public decimal? ExpectedSurge { get; set; }
 }
@@ -34,4 +35,5 @@ public record RideDraft(RidePlace Pickup, RidePlace Destination, RidePreview Rou
     public Guid Id { get; init; }
     public RideConfirmation? Confirmation { get; init; }
     public Guid? PostedRideId { get; init; }
+    public bool RiderChoseFare { get; init; }
 }

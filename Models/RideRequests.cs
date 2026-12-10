@@ -46,7 +46,11 @@ public class RideDispatchRequest : RideRouteEstimate
 }
 
 public record TierFare(VehicleTier Tier, decimal BaseFee, decimal RatePerKm, decimal RatePerMin,
-    decimal Minimum, decimal SurgeMultiplier, decimal FareBeforeDiscount, decimal PromoDiscount, decimal Fare);
+    decimal Minimum, decimal SurgeMultiplier, decimal FareBeforeDiscount, decimal PromoDiscount, decimal Fare)
+{
+    public static TierFare Fixed(VehicleTier tier, decimal amount) =>
+        new(tier, amount, 0, 0, amount, 1, amount, 0, amount);
+}
 
 public record DispatchResult(Guid Id, RideStatus Status, DateTime? AcceptanceDeadlineUtc,
     decimal Fare, decimal SurgeMultiplier, string? CancellationReason);

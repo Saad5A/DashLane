@@ -44,6 +44,14 @@
                 </div><span asp-validation-for="Form.Tier"></span></fieldset>
                 <p class="ride-help">Fares update with your route and preferences. The server confirms your price before booking.</p>
             </section>
+            <section class="ride-card ride-panel ride-field">
+                <label asp-for="Form.RiderPrice">Your price (CAD)</label>
+                <input asp-for="Form.RiderPrice" type="number" min="0.01" step="0.01"
+                       max="@(selected?.Fare.ToString(System.Globalization.CultureInfo.InvariantCulture))"
+                       inputmode="decimal" class="ride-input" aria-describedby="rider-price-help" />
+                <span asp-validation-for="Form.RiderPrice"></span>
+                <p id="rider-price-help" class="ride-help">Maximum for this route: <strong id="rider-price-maximum" aria-live="polite">@(selected?.Fare.ToString("C",cad) ?? "Choose a route")</strong>. Leave blank to use the maximum. Posted rides keep their listed price and only appear if they fit your budget.</p>
+            </section>
             <div class="ride-request-actions" data-scroll-reveal data-scroll-reveal-delay="2"><button id="ride-continue" class="ride-primary" type="submit" name="intent" value="continue">Continue to Driver Match @Icon.Get("arrow-right",16)</button></div>
         </div>
         <aside class="ride-aside" aria-label="Route and fare summary">
@@ -55,7 +63,7 @@
                 <noscript><p class="ride-notice">Enable JavaScript for the map and live prices, or select your route and use Continue to Driver Match to review a server quote.</p></noscript>
                 <input name="Form.DistanceKm" type="hidden" /><input name="Form.DurationMinutes" type="hidden" />
                 <input asp-for="Form.ExpectedFare" type="hidden" /><input asp-for="Form.ExpectedSurge" type="hidden" />
-                <div id="live-fare-summary" aria-live="polite"><dl class="ride-breakdown"><div><dt>Selected tier</dt><dd id="selected-tier">@(Model.Tiers.FirstOrDefault(t => t.Tier == form.Tier)?.Name)</dd></div><div><dt>Demand multiplier</dt><dd id="selected-surge">@(selected?.SurgeMultiplier.ToString("0.00"))</dd></div><div class="ride-total"><dt>Upfront fare &middot; CAD</dt><dd id="selected-fare" class="tabular-nums">@(selected?.Fare.ToString("C",cad) ?? "—")</dd></div></dl><p id="quote-status" class="ride-help">Choose two different stops to see your fare. It locks when you continue.</p></div>
+                <div id="live-fare-summary" aria-live="polite"><dl class="ride-breakdown"><div><dt>Selected tier</dt><dd id="selected-tier">@(Model.Tiers.FirstOrDefault(t => t.Tier == form.Tier)?.Name)</dd></div><div><dt>Demand multiplier</dt><dd id="selected-surge">@(selected?.SurgeMultiplier.ToString("0.00"))</dd></div><div class="ride-total"><dt>Maximum fare &middot; CAD</dt><dd id="selected-fare" class="tabular-nums">@(selected?.Fare.ToString("C",cad) ?? "—")</dd></div></dl><p id="quote-status" class="ride-help">Choose two different stops to see the maximum fare.</p></div>
                 <p class="ride-help">@Icon.Get("shield",14) No payment is taken at this step.</p>
             </section>
             <section class="ride-card ride-panel request-guarantee" data-scroll-reveal data-scroll-reveal-delay="2"><h2>@Icon.Get("shield",18) Upfront price protection</h2><p class="ride-help">Review the full quote before continuing. Your confirmed fare is locked through checkout.</p><a asp-controller="Rides" asp-action="Policy">Fare &amp; safety policies →</a></section>

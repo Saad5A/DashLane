@@ -181,6 +181,47 @@ public class RidesControllerTests
             Times.Once());
     }
 
+    [TestMethod]
+    [DataRow("6.50", true)]
+    [DataRow("12.00", true)]
+    [DataRow("12.01", false)]
+    [DataRow("0.00", false)]
+    [DataRow("1.001", false)]
+    public async Task SaveRequest_ValidatesRiderPriceAgainstServerMaximum(string amount, bool accepted)
+    {
+        var price = decimal.Parse(amount, System.Globalization.CultureInfo.InvariantCulture);
+        var form = new RideRequestForm
+        {
+            PickupId = "oakville", DestinationId = "union", RiderPrice = price,
+            ExpectedFare = 12m, ExpectedSurge = 1m
+        };
+        var route = RideRouteCatalog.Find("oakville", "union")!;
+        var origin = RideRouteCatalog.View.Places.Single(p => p.Id == route.PickupId);
+        var destination = RideRouteCatalog.View.Places.Single(p => p.Id == route.DestinationId);
+        _locations.Setup(service => service.ResolveAsync(form, form.PickupId, form.DestinationId, null, Token))
+            .ReturnsAsync(new ResolvedLocationRoute(origin, destination, route, false));
+        _rides.Setup(service => service.FareRatesAsync(Token))
+            .ReturnsAsync(new[] { new RideFareRate { Tier = VehicleTier.Standard, Capacity = 4 } });
+        _rides.Setup(service => service.QuoteAsync(It.IsAny<RideQuoteRequest>(), Token))
+            .ReturnsAsync(new[] { new TierFare(VehicleTier.Standard, 1m, .25m, .04m, 2.50m, 1m, 12m, 0m, 12m) });
+
+        var result = await _controller.SaveRequest(form, "continue", Token);
+
+        if (accepted)
+        {
+            Assert.AreEqual(nameof(RidesController.Confirm), ((RedirectToActionResult)result).ActionName);
+            var draft = System.Text.Json.JsonSerializer.Deserialize<RideDraft>((string)_controller.TempData["RideDraft"]!)!;
+            Assert.IsTrue(draft.RiderChoseFare);
+            Assert.AreEqual(price, CheckoutFare.From(draft).Total);
+        }
+        else
+        {
+            Assert.AreEqual(nameof(RidesController.Request), ((ViewResult)result).ViewName);
+            Assert.IsTrue(_controller.ModelState["Form.RiderPrice"]!.Errors.Count > 0);
+            Assert.IsFalse(_controller.TempData.ContainsKey("RideDraft"));
+        }
+    }
+
     private static TripStatusViewModel AssignedTrip(Guid id) =>
         new(id, "Assigned", IsDriver: false, Driver: "Taylor", Vehicle: null, Plate: null,
             Pickup: new RideMapPoint(43.4551, -79.6824), Destination: new RideMapPoint(43.6453, -79.3806),

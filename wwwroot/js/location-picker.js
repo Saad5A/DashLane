@@ -230,6 +230,10 @@
             const ready = !!fare && !selected.disabled && field('Passengers').checkValidity() && field('ScheduledLocal').checkValidity();
             field('ExpectedFare').value = ready ? fare.fare : ''; field('ExpectedSurge').value = ready ? fare.surgeMultiplier : '';
             field('DistanceKm').value = route?.distanceKm || ''; field('DurationMinutes').value = route?.durationMin || '';
+            const riderPrice = field('RiderPrice');
+            if (ready) riderPrice.max = fare.fare;
+            else riderPrice.removeAttribute('max');
+            setText('rider-price-maximum', ready ? money.format(fare.fare) : 'Choose a route');
             setText('selected-tier', selected?.closest('.ride-tier').querySelector('.ride-tier-name').textContent || 'Choose a tier');
             setText('selected-fare', ready ? money.format(fare.fare) : '—'); setText('selected-surge', fare ? `${fare.surgeMultiplier.toFixed(2)}×` : '—');
             setText('route-caption', states.origin && states.destination ? `${states.origin.address} → ${states.destination.address}` : ''); next.disabled = !ready;
@@ -261,7 +265,7 @@
         } catch (error) { if (current === version && error.name !== 'AbortError') { render(); status.textContent = error.message || 'Route preview unavailable. Try again.'; } }
     }
     form.addEventListener('change', event => {
-        if (event.target.matches('.location-input')) return;
+        if (event.target.matches('.location-input, [name="Form.RiderPrice"]')) return;
         if (!driver && event.target.name === 'Form.Tier' && event.target.value === 'WheelchairAccessible') wav.checked = true;
         refresh();
     });

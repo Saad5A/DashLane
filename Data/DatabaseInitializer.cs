@@ -155,17 +155,18 @@ public static class DatabaseInitializer
                 await command.ExecuteNonQueryAsync();
             }
             // Upgrade rows that still hold the previous defaults; admin-edited rates are left alone.
-            foreach (var (legacy, current) in FareSchedule.LegacyRates.Zip(FareSchedule.Rates))
+            foreach (var legacy in FareSchedule.LegacyRates.Concat(FareSchedule.PreviousRates))
             {
+                var current = FareSchedule.Find(legacy.Tier)!;
                 await using var command = connection.CreateCommand();
                 command.Transaction = transaction;
                 command.CommandText = "UPDATE FareRates SET BaseFee = $base, PerKm = $km, PerMin = $min, Minimum = $minimum " +
                     "WHERE Tier = $tier AND CAST(BaseFee AS REAL) = $oldBase AND CAST(PerKm AS REAL) = $oldKm " +
-                    "AND CAST(PerMin AS REAL) = $oldMin AND CAST(Minimum AS REAL) = $oldMinimum";
+                    "AND CAST(PerMin AS REAL) = $oldMin AND CAST(Minimum AS REAL) = $oldMinimum AND Capacity = $oldCapacity";
                 foreach (var (name, value) in new (string, object)[] { ("$tier", (int)current.Tier),
                     ("$base", current.BaseFee), ("$km", current.PerKm), ("$min", current.PerMin), ("$minimum", current.Minimum),
                     ("$oldBase", (double)legacy.BaseFee), ("$oldKm", (double)legacy.PerKm),
-                    ("$oldMin", (double)legacy.PerMin), ("$oldMinimum", (double)legacy.Minimum) })
+                    ("$oldMin", (double)legacy.PerMin), ("$oldMinimum", (double)legacy.Minimum), ("$oldCapacity", legacy.Capacity) })
                 {
                     var parameter = command.CreateParameter(); parameter.ParameterName = name;
                     parameter.Value = value; command.Parameters.Add(parameter);

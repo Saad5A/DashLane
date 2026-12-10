@@ -17,7 +17,7 @@ public class PricingServiceTests
         var fare = FareSchedule.EstimateTripFare(VehicleTier.Standard, route!.DistanceKm, route.DurationMin);
 
         // Assert
-        Assert.AreEqual(47.37m, fare);
+        Assert.AreEqual(11.96m, fare);
     }
 
     [TestMethod]
@@ -31,7 +31,7 @@ public class PricingServiceTests
         var fare = FareSchedule.EstimateTripFare(VehicleTier.Standard, distanceKm, durationMin);
 
         // Assert
-        Assert.AreEqual(83.44m, fare);
+        Assert.AreEqual(21.40m, fare);
     }
 
     [TestMethod]
@@ -52,9 +52,9 @@ public class PricingServiceTests
         var payout = service.EstimatePayout(request);
 
         // Assert
-        Assert.AreEqual(11.84m, payout.EstimatedPricePerSeat);
+        Assert.AreEqual(2.99m, payout.EstimatedPricePerSeat);
         Assert.AreEqual(3, payout.AvailableSeats);
-        Assert.AreEqual(35.52m, payout.EstimatedTotalEarnings);
+        Assert.AreEqual(8.97m, payout.EstimatedTotalEarnings);
     }
 
     [TestMethod]
@@ -84,6 +84,6 @@ public class PricingServiceTests
         var price = FareSchedule.EstimateSeatPrice(VehicleTier.Standard, distanceKm, durationMin);
 
         // Assert
-        Assert.AreEqual(5m, price);
+        Assert.AreEqual(1m, price);
     }
 }

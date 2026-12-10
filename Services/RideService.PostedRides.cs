@@ -69,7 +69,9 @@ public partial class RideService
             DistanceKm(draft.Destination.Latitude, draft.Destination.Longitude,
                 p.DestinationLatitude!.Value, p.DestinationLongitude!.Value) <= 10).OrderBy(p => DistanceKm(draft.Pickup.Latitude, draft.Pickup.Longitude, p.OriginLatitude!.Value, p.OriginLongitude!.Value) +
                 DistanceKm(draft.Destination.Latitude, draft.Destination.Longitude, p.DestinationLatitude!.Value, p.DestinationLongitude!.Value))
-            .ThenBy(p => p.DepartureTime).Take(50).ToArray();
+            .ThenBy(p => p.DepartureTime)
+            .Where(p => FareSchedule.Money(p.EstimatedPricePerSeat * draft.Passengers) <= draft.Quote.Fare)
+            .Take(50).ToArray();
     }
 
     public async Task<RideDraft?> SelectPostedAsync(RideDraft draft, Guid postedId, int riderId, CancellationToken ct)
@@ -82,7 +84,7 @@ public partial class RideService
         return draft with { Pickup = origin, Destination = destination, ScheduledUtc = posted.DepartureTime, PostedRideId = posted.Id,
             Route = new("", "", posted.DistanceKm!.Value, posted.DurationMin!.Value,
                 [new(origin.Latitude, origin.Longitude), new(destination.Latitude, destination.Longitude)]),
-            Quote = new(posted.Vehicle.Tier, amount, 0, 0, amount, 1, amount, 0, amount),
+            Quote = TierFare.Fixed(posted.Vehicle.Tier, amount), RiderChoseFare = false,
             Confirmation = new RideConfirmation { DraftId = draft.Id, DriverId = posted.DriverProfileId,
                 DriverName = posted.Driver.Member.PublicName, Vehicle = posted.Vehicle.Make + " " + posted.Vehicle.Model } };
     }

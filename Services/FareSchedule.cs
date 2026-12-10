@@ -4,12 +4,20 @@ namespace DashLane.Services;
 
 /// <summary>
 /// Admin-configured tier rates shared by rider quotes and driver payout estimates.
-/// Rates are HST-inclusive and benchmarked against GTA ride-hailing prices; wheelchair-accessible
-/// trips are priced the same as Standard.
+/// Rates are HST-inclusive and designed for low-cost rideshare. Wheelchair-accessible
+/// trips use the Standard defaults.
 /// </summary>
 public static class FareSchedule
 {
     public static readonly FareRate[] Rates =
+    [
+        new(VehicleTier.Standard, 1m, .25m, .04m, 2.50m, 4),
+        new(VehicleTier.Comfort, 1.25m, .30m, .05m, 3m, 4),
+        new(VehicleTier.XL, 1.50m, .36m, .06m, 3.75m, 6),
+        new(VehicleTier.WheelchairAccessible, 1m, .25m, .04m, 2.50m, 4)
+    ];
+
+    internal static readonly FareRate[] PreviousRates =
     [
         new(VehicleTier.Standard, 4.00m, .92m, .22m, 8.50m, 4),
         new(VehicleTier.Comfort, 5.00m, 1.15m, .28m, 11m, 4),
@@ -30,7 +38,7 @@ public static class FareSchedule
     public const decimal LongDistanceFromKm = 60m;
     public const decimal LongDistanceFactor = .6m;
     public const decimal MaxSurge = 1.5m;
-    public const decimal MinimumSeatPrice = 5m;
+    public const decimal MinimumSeatPrice = 1m;
 
     public static FareRate? Find(VehicleTier tier) =>
         Rates.SingleOrDefault(rate => rate.Tier == tier);
