@@ -17,12 +17,14 @@ public class TripChatHub(RideService rides, TripChatPublisher publisher) : Hub
         var thread = await rides.ChatThreadAsync(tripId, MemberId(), Context.ConnectionAborted)
             ?? throw new HubException("Trip unavailable.");
         await Groups.AddToGroupAsync(Context.ConnectionId, Group(tripId));
+        // Typing and read receipts use the role recorded when this connection joined the trip.
         Context.Items[tripId] = thread.ViewerIsDriver;
         return thread;
     }
 
     public async Task<TripChatMessage> Send(Guid tripId, string text)
     {
+        // Save the message before broadcasting so it is already in the trip history when clients receive it.
         var (error, delivery) = await rides.SendChatAsync(tripId, MemberId(), text ?? "", Context.ConnectionAborted);
         if (error != null || delivery == null) throw new HubException(error ?? "Message not sent.");
         await publisher.PublishAsync(tripId, delivery);
