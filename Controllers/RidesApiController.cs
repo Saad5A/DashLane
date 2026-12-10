@@ -11,8 +11,8 @@ namespace DashLane.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/rides")]
-public class RidesApiController(RideService rides, MembershipService membership, ITempDataDictionaryFactory tempData,
-    IWebHostEnvironment environment, TripChatPublisher chatPublisher, LocationRouteService locations) : ControllerBase
+public class RidesApiController(IRideService rides, IMembershipService membership, ITempDataDictionaryFactory tempData,
+    IWebHostEnvironment environment, TripChatPublisher chatPublisher, ILocationRouteService locations) : ControllerBase
 {
     [HttpGet("{id:guid}/messages")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]

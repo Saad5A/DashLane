@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DashLane.Services;
 
-public class MembershipService
+public class MembershipService : IMembershipService
 {
     private static readonly string[] PhotoExtensions = [".jpg", ".jpeg", ".png", ".webp"];
     private static readonly string[] DocumentExtensions = [".jpg", ".jpeg", ".png", ".webp", ".pdf"];

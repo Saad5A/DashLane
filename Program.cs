@@ -45,6 +45,7 @@ builder.Services.AddHttpClient("nominatim", client =>
 builder.Services.AddDbContext<DashLaneContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("DashLane")));
 builder.Services.AddScoped<MembershipService>();
+builder.Services.AddScoped<IMembershipService>(services => services.GetRequiredService<MembershipService>());
 builder.Services.AddScoped<AccountMail>();
 builder.Services.AddRateLimiter(options =>
 {
@@ -56,8 +57,10 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<RideService>();
 builder.Services.AddSingleton<ChatModerationService>();
+builder.Services.AddScoped<IRideService>(services => services.GetRequiredService<RideService>());
 builder.Services.AddMemoryCache();
 builder.Services.AddScoped<LocationRouteService>();
+builder.Services.AddScoped<ILocationRouteService>(services => services.GetRequiredService<LocationRouteService>());
 builder.Services.AddScoped<LocationSearchService>();
 // The public OSRM server answers 403 to requests without a User-Agent.
 builder.Services.AddHttpClient("routing", client =>

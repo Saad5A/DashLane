@@ -13,8 +13,8 @@ namespace DashLane.Controllers;
 
 [Authorize]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public class RidesController(RideService rides, TimeProvider clock, MembershipService membership,
-    IWebHostEnvironment environment, LocationRouteService locations, TripChatPublisher chatPublisher) : Controller
+public class RidesController(IRideService rides, TimeProvider clock, IMembershipService membership,
+    IWebHostEnvironment environment, ILocationRouteService locations, TripChatPublisher chatPublisher) : Controller
 {
     private const string DraftKey = "RideDraft";
     private static readonly TimeZoneInfo Toronto = TimeZoneInfo.FindSystemTimeZoneById("America/Toronto");

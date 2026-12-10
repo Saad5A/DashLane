@@ -6,7 +6,7 @@ using Microsoft.Extensions.Caching.Memory;
 namespace DashLane.Services;
 
 /// <summary>Never trusts client distance or duration. OSRM failure uses a server-side estimate.</summary>
-public class LocationRouteService(IHttpClientFactory clients, IMemoryCache cache, IConfiguration configuration)
+public class LocationRouteService(IHttpClientFactory clients, IMemoryCache cache, IConfiguration configuration) : ILocationRouteService
 {
     private Task<HttpResponseMessage> GetRouteAsync(string query, CancellationToken ct)
     {
