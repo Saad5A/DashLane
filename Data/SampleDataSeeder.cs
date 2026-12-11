@@ -11,7 +11,9 @@ namespace DashLane.Data;
 public static class SampleDataSeeder
 {
     public const string DemoPassword = "DashLane2026!";
-    private record DemoDriver(string Name, string Email, int Year, string Make, string Model, string Colour);
+    private const int RidesPerDriver = 11;
+    private record DemoDriver(string Name, string Email, int Year, string Make, string Model, string Colour,
+        int RideCount = RidesPerDriver);
     private record Stop(string Address, double Latitude, double Longitude);
 
     private static readonly DemoDriver[] Drivers =
@@ -20,7 +22,9 @@ public static class SampleDataSeeder
         new("Devon Brooks", "devon.brooks@dashlane-demo.ca", 2021, "Toyota", "Corolla SE", "Midnight Black"),
         new("Priya Nair", "priya.nair@dashlane-demo.ca", 2023, "Hyundai", "Elantra Preferred", "White"),
         new("Tariq Al-Mansoor", "tariq.mansoor@dashlane-demo.ca", 2020, "Mazda", "Mazda3 GT", "Machine Grey"),
-        new("Chloe Tremblay", "chloe.tremblay@dashlane-demo.ca", 2022, "Subaru", "Crosstrek Outdoor", "Cool Grey Khaki")
+        new("Chloe Tremblay", "chloe.tremblay@dashlane-demo.ca", 2022, "Subaru", "Crosstrek Outdoor", "Cool Grey Khaki"),
+        new("DashLane Demo", "demo@dashlane-demo.ca", 2023, "Toyota", "Prius", "White"),
+        new("DashLane Demo", "demo@dashlane.com", 2023, "Toyota", "Prius", "White", RideCount: 2)
     ];
 
     // Fixed hub coordinates; distance and duration below are estimates, not live traffic measurements.
@@ -39,7 +43,8 @@ public static class SampleDataSeeder
         new("Sheridan Davis, 7899 McLaughlin Rd, Brampton", 43.6564, -79.7396)
     ];
 
-    private const string AdminEmail = "admin@dashlane-demo.ca";
+    private const string LegacyAdminEmail = "admin@dashlane-demo.ca";
+    private static readonly string[] AdminEmails = [LegacyAdminEmail, "admin@dashlane.com"];
     private static readonly string[] ApplicantEmails = ["applicant1@dashlane-demo.ca", "applicant2@dashlane-demo.ca", "applicant3@dashlane-demo.ca"];
 
     public static async Task SeedAsync(DashLaneContext db, CancellationToken ct = default)
@@ -49,7 +54,7 @@ public static class SampleDataSeeder
         var localDay = TimeZoneInfo.ConvertTimeFromUtc(now, eastern).Date;
         var hasher = new PasswordHasher<Member>();
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        var ids = Enumerable.Range(0, 55).Select(RideId).ToArray();
+        var ids = Enumerable.Range(0, Drivers.Length * RidesPerDriver).Select(RideId).ToArray();
         var existing = (await db.PostedRides.Where(r => ids.Contains(r.Id)).Select(r => r.Id).ToListAsync(ct)).ToHashSet();
 
         for (var driverIndex = 0; driverIndex < Drivers.Length; driverIndex++)
@@ -66,13 +71,13 @@ public static class SampleDataSeeder
                     DocumentCheckSummary = "Explicit demo fixture; no real identity check performed.",
                     DocumentSubmittedUtc = now, DocumentCheckedUtc = now,
                     ProfileCompletedUtc = now, OnboardingCompletedUtc = now };
-                member.PasswordHash = hasher.HashPassword(member, DemoPassword);
                 db.Members.Add(member);
             }
-            else if (member.DocumentType == "Demo identity" && member.PasswordHash == null)
+            else if (member.DocumentType != "Demo identity")
             {
-                member.PasswordHash = hasher.HashPassword(member, DemoPassword);
+                continue;
             }
+            member.PasswordHash ??= hasher.HashPassword(member, DemoPassword);
 
             var driver = member.Id == 0 ? null : await db.DriverProfiles.Include(d => d.Vehicle)
                 .SingleOrDefaultAsync(d => d.MemberId == member.Id, ct);
@@ -92,9 +97,9 @@ public static class SampleDataSeeder
             }
 
             // Do not reset passwords, consumed seats, verification or availability on subsequent startups.
-            for (var index = 0; index < 11; index++)
+            for (var index = 0; index < demo.RideCount; index++)
             {
-                var slot = driverIndex * 11 + index;
+                var slot = driverIndex * RidesPerDriver + index;
                 if (existing.Contains(ids[slot])) continue;
                 var origin = Stops[(index + driverIndex * 2) % Stops.Length];
                 var destination = Stops[(index + driverIndex * 2 + driverIndex + 1) % Stops.Length];
@@ -115,9 +120,10 @@ public static class SampleDataSeeder
                     LuggageAllowance = "Carry-On" });
             }
         }
-        if (!await db.Members.AnyAsync(m => m.Email == AdminEmail, ct))
+        foreach (var email in AdminEmails)
         {
-            var admin = new Member { Email = AdminEmail, FullName = "DashLane Operations", LegalName = "DashLane Operations",
+            if (await db.Members.AnyAsync(m => m.Email == email, ct)) continue;
+            var admin = new Member { Email = email, FullName = "DashLane Operations", LegalName = "DashLane Operations",
                 IsAdmin = true, DocumentType = "Demo identity", PhoneVerified = true, DocumentCheckDecision = "accept", CreatedAtUtc = now,
                 ProfileCompletedUtc = now, OnboardingCompletedUtc = now };
             admin.PasswordHash = hasher.HashPassword(admin, DemoPassword);
@@ -138,10 +144,11 @@ public static class SampleDataSeeder
                 Vehicle = new Vehicle { Tier = VehicleTier.Standard, PassengerCapacity = 4, Year = 2022,
                     Make = new[] { "Kia", "Ford", "Nissan" }[index], Model = new[] { "Forte", "Escape", "Sentra" }[index], Plate = $"REVIEW{index + 1}" } });
         }
-        var portalEmails = ApplicantEmails.Append(AdminEmail).ToArray();
+        var portalEmails = ApplicantEmails.Concat(AdminEmails).ToArray();
         var existingPortalMembers = await db.Members.Where(member => portalEmails.Contains(member.Email) &&
-            (member.DocumentType == "Demo identity" || member.FullName == "DashLane Operations" ||
-                member.Bio == "Sample driver verification applicant.")).ToListAsync(ct);
+            (member.DocumentType == "Demo identity" ||
+                (member.Email == LegacyAdminEmail && member.FullName == "DashLane Operations") ||
+                (ApplicantEmails.Contains(member.Email) && member.Bio == "Sample driver verification applicant."))).ToListAsync(ct);
         foreach (var member in existingPortalMembers)
         {
             member.DocumentType = "Demo identity";
@@ -183,14 +190,15 @@ public static class SampleDataSeeder
     public static async Task DisableAsync(DashLaneContext db)
     {
         var emails = Drivers.Select(driver => driver.Email).Append("demo.rider@dashlane.local").ToArray();
-        var portalEmails = ApplicantEmails.Append(AdminEmail).ToArray();
+        var portalEmails = ApplicantEmails.Concat(AdminEmails).ToArray();
         await db.Members.Where(member =>
                 (emails.Contains(member.Email) && member.DocumentType == "Demo identity") ||
                 (portalEmails.Contains(member.Email) && (member.DocumentType == "Demo identity" ||
-                    member.FullName == "DashLane Operations" || member.Bio == "Sample driver verification applicant.")))
+                    (member.Email == LegacyAdminEmail && member.FullName == "DashLane Operations") ||
+                    (ApplicantEmails.Contains(member.Email) && member.Bio == "Sample driver verification applicant."))))
             .ExecuteUpdateAsync(rows => rows.SetProperty(member => member.PasswordHash, (string?)null)
                 .SetProperty(member => member.DocumentType, "Demo identity"));
-        var ids = Enumerable.Range(0, 55).Select(RideId).ToArray();
+        var ids = Enumerable.Range(0, Drivers.Length * RidesPerDriver).Select(RideId).ToArray();
         await db.PostedRides.Where(ride => ids.Contains(ride.Id) &&
             (ride.Status == PostedRideStatus.Active || ride.Status == PostedRideStatus.Scheduled))
             .ExecuteUpdateAsync(rows => rows.SetProperty(ride => ride.Status, PostedRideStatus.Cancelled));
